@@ -293,14 +293,9 @@ function dayHeader(line) {
   return match ? `${match[1]}-${match[2].padStart(2, "0")}-${match[3].padStart(2, "0")}` : null;
 }
 function frontmatterEnd(lines) {
-  if (!/^\uFEFF?---[ \t]*\r?$/.test(lines[0] || "")) return -1;
-  let hasProperty = false;
+  if (!/^\uFEFF?---\r?$/.test(lines[0] || "")) return -1;
   for (let i = 1; i < lines.length; i++) {
-    const line = lines[i];
-    if (/^(?:---|\.\.\.)[ \t]*\r?$/.test(line)) return i;
-    if (hasProperty || /^\s*(?:#|$)/.test(line)) continue;
-    if (/^\s*-\s/.test(line) || !/^\s*(?:\{|.+?:(?:\s|$))/.test(line)) return -1;
-    hasProperty = true;
+    if (/^---/.test(lines[i])) return i;
   }
   return -1;
 }
@@ -310,14 +305,23 @@ function fenceMask(lines) {
   mask.fill(true, 0, start);
   let openLine = -1;
   let marker = "";
+  let fenceIndent = 0;
   for (let i = start; i < lines.length; i++) {
-    const match = lines[i].replace(/\r$/, "").match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+    const raw = lines[i].replace(/\r$/, "");
+    const match = raw.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
     if (openLine >= 0) {
-      mask[i] = true;
-      if (match && match[1].startsWith(marker) && !match[2].trim()) openLine = -1;
+      if (match && match[1].startsWith(marker) && !match[2].trim()) {
+        mask[i] = true;
+        openLine = -1;
+      } else if (raw.trim() && raw.match(/^[ \t]*/)[0].replace(/\t/g, "    ").length < fenceIndent) {
+        openLine = -1;
+      } else {
+        mask[i] = true;
+      }
     } else if (match && !(match[1][0] === "`" && match[2].includes("`"))) {
       marker = match[1];
       openLine = i;
+      fenceIndent = raw.match(/^ */)[0].length;
       mask[i] = true;
     }
   }

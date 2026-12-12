@@ -7,16 +7,12 @@ function dayHeader(line: string): string | null {
   return match ? `${match[1]}-${match[2].padStart(2, "0")}-${match[3].padStart(2, "0")}` : null;
 }
 
+// 与 Obsidian 的判定一致：首行恰好是 --- 才算属性区开始，结束于下一行行首的 ---。
+// Obsidian 不校验 YAML 内容是否合法（无效属性同样整块隐藏），... 也不是结束标记。
 function frontmatterEnd(lines: string[]) {
-  if (!/^\uFEFF?---[ \t]*\r?$/.test(lines[0] || "")) return -1;
-  let hasProperty = false;
+  if (!/^\uFEFF?---\r?$/.test(lines[0] || "")) return -1;
   for (let i = 1; i < lines.length; i++) {
-    const line = lines[i];
-    if (/^(?:---|\.\.\.)[ \t]*\r?$/.test(line)) return i;
-    if (hasProperty || /^\s*(?:#|$)/.test(line)) continue;
-    // 分隔线后的正文也可能含有独占一行的省略号，属性区应以 YAML 键值开始。
-    if (/^\s*-\s/.test(line) || !/^\s*(?:\{|.+?:(?:\s|$))/.test(line)) return -1;
-    hasProperty = true;
+    if (/^---/.test(lines[i])) return i;
   }
   return -1;
 }
@@ -27,15 +23,26 @@ function fenceMask(lines: string[]) {
   mask.fill(true, 0, start);
   let openLine = -1;
   let marker = "";
+  let fenceIndent = 0;
   for (let i = start; i < lines.length; i++) {
     // Tab 缩进是闪念正文，里面粘贴的围栏不能改变归档的分区。
-    const match = lines[i].replace(/\r$/, "").match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+    const raw = lines[i].replace(/\r$/, "");
+    const match = raw.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
     if (openLine >= 0) {
-      mask[i] = true;
-      if (match && match[1].startsWith(marker) && !match[2].trim()) openLine = -1;
+      if (match && match[1].startsWith(marker) && !match[2].trim()) {
+        mask[i] = true;
+        openLine = -1;
+      } else if (raw.trim() && raw.match(/^[ \t]*/)![0].replace(/\t/g, "    ").length < fenceIndent) {
+        // 缩进围栏属于所在列表项：更浅缩进的正文行已经结束列表项，围栏随之闭合。
+        // 该行本身不属于围栏内容（可能是后一天的日期标题），不能遮罩。
+        openLine = -1;
+      } else {
+        mask[i] = true;
+      }
     } else if (match && !(match[1][0] === "`" && match[2].includes("`"))) {
       marker = match[1];
       openLine = i;
+      fenceIndent = raw.match(/^ */)![0].length;
       mask[i] = true;
     }
   }
