@@ -9,7 +9,16 @@ function dayHeader(line: string): string | null {
 
 function frontmatterEnd(lines: string[]) {
   if (!/^\uFEFF?---[ \t]*\r?$/.test(lines[0] || "")) return -1;
-  return lines.findIndex((line, i) => i > 0 && /^(?:---|\.\.\.)[ \t]*\r?$/.test(line));
+  let hasProperty = false;
+  for (let i = 1; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^(?:---|\.\.\.)[ \t]*\r?$/.test(line)) return i;
+    if (hasProperty || /^\s*(?:#|$)/.test(line)) continue;
+    // 分隔线后的正文也可能含有独占一行的省略号，属性区应以 YAML 键值开始。
+    if (/^\s*-\s/.test(line) || !/^\s*(?:\{|.+?:(?:\s|$))/.test(line)) return -1;
+    hasProperty = true;
+  }
+  return -1;
 }
 
 function fenceMask(lines: string[]) {
@@ -30,14 +39,14 @@ function fenceMask(lines: string[]) {
       mask[i] = true;
     }
   }
-  return { mask, openLine };
+  return { mask, openLine, marker };
 }
 
 function applyFleetingAppend(existing, todayStr, entry) {
   const eol = existing.includes("\r\n") ? "\r\n" : "\n";
   const entryEol = eol === "\n" ? entry : entry.split("\n").join(eol);
   const lines = existing.split("\n");
-  const { mask, openLine } = fenceMask(lines);
+  const { mask, openLine, marker } = fenceMask(lines);
   let headerIdx = -1;
   for (let i = 0; i < lines.length; i++) {
     if (!mask[i] && dayHeader(lines[i]) === todayStr) {
@@ -53,6 +62,13 @@ function applyFleetingAppend(existing, todayStr, entry) {
         break;
       }
     }
+  }
+  // 缩进围栏紧跟新列表项时会嵌入该项，改在原代码块末尾补齐闭栏。
+  if (insertIdx === openLine && lines[openLine].startsWith("  ")) {
+    const closing = lines[openLine].slice(0, lines[openLine].indexOf(marker)) + marker;
+    const separator = existing.endsWith("\n") ? "" : eol;
+    const header = headerIdx < 0 ? eol + `## ${todayStr}` + eol + eol : "";
+    return existing + separator + closing + eol + header + entryEol + eol;
   }
   const before = lines.slice(0, insertIdx).join("\n").replace(/(?:\r?\n)*\r?$/, "");
   const rest = lines.slice(insertIdx).join("\n");
