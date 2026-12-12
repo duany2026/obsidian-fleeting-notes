@@ -1,11 +1,5 @@
 import { getLanguage, moment } from "obsidian";
 
-/* 界面文案三语表（zh-CN / zh-TW / en）。
-   - zh-CN 是权威源语言：新增文案先写简中，再补繁中与英文
-   - 只翻译界面显示；写进归档文件的格式（文件名 2026-06.md、## 2026-06-01、- HH:MM）
-     本身语言中性，不进表
-   - 占位符统一写成 {name}
-   - zh-TW / en 以 Record<I18nKey, string> 声明：缺词条或多出词条时 tsc 直接报错 */
 const zhCN = {
   "plugin.name": "闪念笔记",
   "cmd.openHomepage": "打开闪念笔记主页",
@@ -245,12 +239,8 @@ const en: Record<I18nKey, string> = {
 
 export const I18N: Record<Lang, Record<I18nKey, string>> = { "zh-CN": zhCN, "zh-TW": zhTW, en };
 
-/* 当前界面语言：插件 onload 时由 initLanguage() 按 Obsidian 界面语言确定。
-   Obsidian 切换界面语言需要重启应用，插件随之重载，因此加载时取一次即可 */
 export let I18N_LANG: Lang = "zh-CN";
 
-/* 把语言码归一到 zh-CN / zh-TW / en：
-   zh 系里带 hant/tw/hk/mo 的归繁体、其余归简体；en 开头与其余一切语言（含取不到）回退 en */
 export function resolveLanguage(code: unknown): Lang {
   if (!code || typeof code !== "string") return "en";
   const lower = code.toLowerCase();
@@ -260,8 +250,6 @@ export function resolveLanguage(code: unknown): Lang {
   return "en";
 }
 
-/* getLanguage() 自 Obsidian 1.8.7 起提供；更老的版本（minAppVersion 1.7.2）上退回
-   moment.locale()——Obsidian 启动时会把 moment 的区域设成界面语言 */
 export function initLanguage(): Lang {
   let code: string | undefined;
   try {
@@ -273,14 +261,12 @@ export function initLanguage(): Lang {
   return I18N_LANG;
 }
 
-/* 取词：当前语言缺词时回退 zh-CN，两处都没有返回 key 本身（便于发现漏翻） */
 export function tr(key: I18nKey, vars?: Record<string, string | number>): string {
   const s = I18N[I18N_LANG]?.[key] ?? I18N["zh-CN"][key] ?? key;
   if (!vars) return s;
   return s.replace(/\{(\w+)\}/g, (m0, name: string) => (vars[name] === undefined || vars[name] === null ? m0 : String(vars[name])));
 }
 
-/* 取异常的说明文字：有 message 用 message，否则用 fallback（缺省时把异常本身转成字符串） */
 export function errorText(e: unknown, fallback?: string): string {
   const m = (e as { message?: unknown } | null)?.message;
   if (typeof m === "string" && m) return m;

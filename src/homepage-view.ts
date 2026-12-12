@@ -1,5 +1,5 @@
 import { ItemView, MarkdownView, Notice, TFile, WorkspaceLeaf, setIcon } from "obsidian";
-import { buildDayHeaderRegex, NoteManager } from "./note-manager";
+import { NoteManager } from "./note-manager";
 import { FleetingNotesSettings, RecentEntry } from "./types";
 import { errorText, I18nKey, tr } from "./i18n";
 
@@ -47,7 +47,6 @@ export class HomepageView extends ItemView {
   async onOpen() {
     await this.buildSkeleton();
     this.setupResizeObserver();
-    // 打开即渲染初始内容：工作区恢复时事件可能先于视图就绪触发，不能只依赖事件驱动首屏
     await this.refreshContent();
   }
   async onClose() {
@@ -68,16 +67,16 @@ export class HomepageView extends ItemView {
     await this.refreshContent();
   }
   setupResizeObserver() {
-    // 同一视图实例重复 onOpen 时先断开旧观察器，避免滞留的冗余回调
     if (this.resizeObserver) {
       this.resizeObserver.disconnect();
       this.resizeObserver = null;
     }
     const root = this.containerEl.children[1];
-    this.resizeObserver = new ResizeObserver(() => {
-      this.updateNarrowClass(root);
-    });
-    this.resizeObserver.observe(root);
+    const win = root.ownerDocument.defaultView || window;
+    if (win.ResizeObserver) {
+      this.resizeObserver = new win.ResizeObserver(() => this.updateNarrowClass(root));
+      this.resizeObserver.observe(root);
+    }
     this.updateNarrowClass(root);
   }
   updateNarrowClass(root) {
@@ -252,11 +251,9 @@ export class HomepageView extends ItemView {
       return;
     }
     const resolved = await this.resolveEntryLine(file, line, entry);
-    // 解析不到目标行时仍打开文件便于查看，但明确提示
     if (resolved < 0) {
       new Notice(tr("notice.locateFailed"));
     }
-    // 已有同一文件的 Markdown 视图时直接在其中定位
     const activeView = this.app.workspace.getActiveViewOfType(MarkdownView);
     if (activeView && activeView.file && activeView.file.path === filePath) {
       await this.focusLineWhenReady(activeView, resolved);
@@ -285,8 +282,6 @@ export class HomepageView extends ItemView {
     });
     this.registerEvent(ref);
     const timeout = setTimeout(cleanup, 5e3);
-    // 跟踪起来，onClose 时统一清：视图关了以后再触发 cleanup 虽无害（只 offref/clear），
-    // 但裸定时器是个悬空引用，插件重载时也一样留着
     this._openFileTimer = timeout;
     try {
       await leaf.openFile(file);
@@ -294,39 +289,19 @@ export class HomepageView extends ItemView {
       cleanup();
       throw e;
     }
-    // 双保险：file-open 事件触发时编辑器文档往往尚未加载完成（lineCount 偏小），
-    // 直接 setCursor 会落在空文档上、文档加载后被重置回开头；openFile 返回后再补一次
-    // 尝试（等待文档就绪），两次尝试由 focused 去重
     tryFocus(this.app.workspace.getActiveViewOfType(MarkdownView));
   }
-  /* entry.line 是解析时的快照，文件被编辑过会漂移；先校验快照行（形状 + 时间戳都要对上），失效则按 日期+时间 在文件内重搜 */
   async resolveEntryLine(file: TFile, line: number, entry?: RecentEntry): Promise<number> {
-    const content = await this.app.vault.cachedRead(file);
-    const lines = content.split("\n");
-    // 只验形状的话，文件编辑后同一行号换上另一条记录的时间也会被当成命中，静默跳到错的那条
-    const snapshotOk = entry
-      ? line >= 0 && line < lines.length && new RegExp(`^- ${entry.time}(?:\\s|$)`).test(lines[line])
-      : line >= 0 && line < lines.length && /^- \d{2}:\d{2}/.test(lines[line]);
-    if (snapshotOk) {
-      return line;
-    }
-    if (!entry) return -1;
-    const dateRe = buildDayHeaderRegex(entry.date);
-    const startIdx = lines.findIndex((l) => dateRe.test(l));
-    if (startIdx === -1) return -1;
-    const timeRe = new RegExp(`^- ${entry.time}(?:\\s|$)`);
-    for (let i = startIdx + 1; i < lines.length; i++) {
-      if (/^## /.test(lines[i])) break;
-      if (timeRe.test(lines[i])) return i;
-    }
-    return -1;
+    const entries: RecentEntry[] = [];
+    await this.noteManager.parseEntriesFromFile(file, entries);
+    if (!entry) return entries.some(item => item.line === line) ? line : -1;
+    const match = entries.find(item =>
+      item.date === entry.date && item.time === entry.time &&
+      item.content === entry.content && item.occurrence === (entry.occurrence ?? 1));
+    return match ? match.line : -1;
   }
-  /* 等待编辑器文档就绪后定位。openFile/file-open 触发时编辑器文档可能尚未加载完成
-     （lineCount 偏小），直接 setCursor 会落在空文档上、文档加载后被重置回开头；
-     短重试直到行数覆盖目标行。返回是否成功定位 */
   async focusLineWhenReady(view, line) {
     for (let tries = 0; tries < 20; tries++) {
-      // 视图已关（容器脱离文档）就别再等了：setCursor 落在死视图上没意义
       if (view && view.containerEl && !view.containerEl.isConnected) return false;
       const editor = view && view.editor;
       if (editor && line >= 0 && editor.lineCount() > line) {
@@ -347,7 +322,6 @@ export class HomepageView extends ItemView {
     const text = textArea.value.trim();
     if (!text) {
       textArea.addClass("fn-input-error");
-      // 入集合跟踪：onClose 统一清，避免视图关了以后定时器还在死 DOM 上跑
       if (this._inputErrorTimer) clearTimeout(this._inputErrorTimer);
       this._inputErrorTimer = setTimeout(() => {
         this._inputErrorTimer = null;
@@ -363,7 +337,6 @@ export class HomepageView extends ItemView {
       await this.noteManager.appendEntry(text);
       saved = true;
     } catch (e) {
-      // await 期间用户可能已输入新内容，恢复时拼回去而不是覆盖
       textArea.value = textArea.value ? `${text}\n${textArea.value}` : text;
       if (this._autoResize) this._autoResize();
       new Notice(tr("notice.saveFailed", { msg: errorText(e, tr("notice.retry")) }));
