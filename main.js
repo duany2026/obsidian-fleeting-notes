@@ -288,69 +288,76 @@ function errorText(e, fallback) {
 }
 
 // src/note-manager.ts
-function buildDayHeaderRegex(dateStr) {
-  const parts = dateStr.split("-");
-  const variants = [dateStr, `${parts[0]}-${Number(parts[1])}-${Number(parts[2])}`];
-  const uniq = [...new Set(variants)];
-  return new RegExp(`^## (?:${uniq.join("|")})(?=\\s|$).*$`, "m");
+function dayHeader(line) {
+  const match = line.match(/^## (\d{4})-(\d{1,2})-(\d{1,2})(?=\s|$)/);
+  return match ? `${match[1]}-${match[2].padStart(2, "0")}-${match[3].padStart(2, "0")}` : null;
+}
+function frontmatterEnd(lines) {
+  if (!/^\uFEFF?---\r?$/.test(lines[0] || "")) return -1;
+  for (let i = 1; i < lines.length; i++) {
+    if (/^---/.test(lines[i])) return i;
+  }
+  return -1;
 }
 function fenceMask(lines) {
+  const start = frontmatterEnd(lines) + 1;
   const mask = new Array(lines.length).fill(false);
-  let fence = null;
-  for (let i = 0; i < lines.length; i++) {
-    const m = lines[i].match(/^ {0,3}(`{3,}|~{3,})/);
-    if (m) {
-      const char = m[1][0];
-      const len = m[1].length;
-      if (!fence) {
-        fence = { char, len };
+  mask.fill(true, 0, start);
+  let openLine = -1;
+  let marker = "";
+  let fenceIndent = 0;
+  for (let i = start; i < lines.length; i++) {
+    const raw = lines[i].replace(/\r$/, "");
+    const match = raw.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+    if (openLine >= 0) {
+      if (match && match[1].startsWith(marker) && !match[2].trim()) {
         mask[i] = true;
-      } else if (char === fence.char && len >= fence.len) {
-        fence = null;
-        mask[i] = true;
+        openLine = -1;
+      } else if (raw.trim() && raw.match(/^[ \t]*/)[0].replace(/\t/g, "    ").length < fenceIndent) {
+        openLine = -1;
       } else {
         mask[i] = true;
       }
-    } else if (fence) {
+    } else if (match && !(match[1][0] === "`" && match[2].includes("`"))) {
+      marker = match[1];
+      openLine = i;
+      fenceIndent = raw.match(/^ */)[0].length;
       mask[i] = true;
     }
   }
-  return { mask, openMarker: fence ? fence.char.repeat(fence.len) : null };
+  return { mask, openLine, marker };
 }
 function applyFleetingAppend(existing, todayStr, entry) {
   const eol = existing.includes("\r\n") ? "\r\n" : "\n";
   const entryEol = eol === "\n" ? entry : entry.split("\n").join(eol);
   const lines = existing.split("\n");
-  const { mask, openMarker } = fenceMask(lines);
-  const dayRe = buildDayHeaderRegex(todayStr);
+  const { mask, openLine, marker } = fenceMask(lines);
   let headerIdx = -1;
   for (let i = 0; i < lines.length; i++) {
-    if (!mask[i] && dayRe.test(lines[i])) {
+    if (!mask[i] && dayHeader(lines[i]) === todayStr) {
       headerIdx = i;
       break;
     }
   }
+  let insertIdx = openLine < 0 ? lines.length : openLine;
   if (headerIdx !== -1) {
-    let insertIdx = lines.length;
-    for (let j = headerIdx + 1; j < lines.length; j++) {
+    for (let j = headerIdx + 1; j < insertIdx; j++) {
       if (!mask[j] && /^#{1,2} /.test(lines[j])) {
         insertIdx = j;
         break;
       }
     }
-    if (openMarker) {
-      let k = lines.length - 1;
-      while (k > headerIdx && mask[k]) k--;
-      const fenceStart = k + 1;
-      if (fenceStart > headerIdx && fenceStart < insertIdx) insertIdx = fenceStart;
-    }
-    const before = lines.slice(0, insertIdx).join("\n").trimEnd();
-    const rest = lines.slice(insertIdx).join("\n");
-    return before + eol + entryEol + eol + rest;
   }
-  const prefix = existing.trimEnd();
-  const closer = openMarker ? eol + openMarker : "";
-  return (prefix ? prefix + closer + eol + eol : "") + `## ${todayStr}` + eol + eol + entryEol + eol;
+  if (insertIdx === openLine && lines[openLine].startsWith("  ")) {
+    const closing = lines[openLine].slice(0, lines[openLine].indexOf(marker)) + marker;
+    const separator = existing.endsWith("\n") ? "" : eol;
+    const header2 = headerIdx < 0 ? eol + `## ${todayStr}` + eol + eol : "";
+    return existing + separator + closing + eol + header2 + entryEol + eol;
+  }
+  const before = lines.slice(0, insertIdx).join("\n").replace(/(?:\r?\n)*\r?$/, "");
+  const rest = lines.slice(insertIdx).join("\n");
+  const header = headerIdx < 0 ? (before ? eol : "") + `## ${todayStr}` + eol + eol : "";
+  return (before ? before + eol : "") + header + entryEol + eol + rest;
 }
 var NoteManager = class {
   constructor(app, settings, persistSettings) {
@@ -362,7 +369,6 @@ var NoteManager = class {
     this.currentFilePathCacheKey = null;
     this.writeQueue = Promise.resolve();
   }
-  /* ---------- 写入队列（串行化所有写操作，防止并发覆盖） ---------- */
   enqueueWrite(task) {
     const run = this.writeQueue.then(task, task);
     this.writeQueue = run.catch(() => {
@@ -376,7 +382,6 @@ var NoteManager = class {
     this.currentFilePathCache = null;
     this.currentFilePathCacheKey = null;
   }
-  /* ---------- 时间工具 ---------- */
   getMonthStr(d) {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
   }
@@ -393,17 +398,13 @@ var NoteManager = class {
   getYearStr(d) {
     return `${d.getFullYear()}`;
   }
-  getTodayStr() {
-    const now = /* @__PURE__ */ new Date();
+  getTodayStr(now = /* @__PURE__ */ new Date()) {
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   }
-  getTimeStr() {
-    const now = /* @__PURE__ */ new Date();
+  getTimeStr(now = /* @__PURE__ */ new Date()) {
     return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
   }
-  /* ---------- 文件路径 ---------- */
-  /* regex 按 specificity 从高到低排序：日 > 月 > 周 > 年。
-     扫描时对每个文件取第一个命中的 regex 定类型，避免日文件被月 regex 误捕获。 */
+  // 先匹配更具体的周期，防止日文件被月或年规则截获。
   getScanRegexes() {
     return [
       /^(\d{4}-\d{2}-\d{2}).*\.md$/i,
@@ -412,8 +413,7 @@ var NoteManager = class {
       /^(\d{4}).*\.md$/i
     ];
   }
-  getCurrentPeriodId() {
-    const now = /* @__PURE__ */ new Date();
+  getCurrentPeriodId(now = /* @__PURE__ */ new Date()) {
     switch (this.settings.filePeriod) {
       case "week":
         return this.getISOWeekStr(now);
@@ -423,7 +423,6 @@ var NoteManager = class {
         return this.getMonthStr(now);
     }
   }
-  /* 名称匹配任一归档命名模式时返回捕获的周期 id（按 specificity 首个命中优先），否则返回 null */
   matchArchiveName(name) {
     for (const regex of this.getScanRegexes()) {
       const m = name.match(regex);
@@ -431,9 +430,6 @@ var NoteManager = class {
     }
     return null;
   }
-  /* 内容层面确认是归档结构（有日期分区标题 + 至少一条"时间戳行后紧跟 Tab 缩进内容行"的条目），
-     防止把日期开头的普通笔记当备胎；只认 `- HH:MM` 行会把带时间清单的会议纪要之类误判进来。
-     判定前先剥掉代码围栏，围栏里的示例格式行不算数 */
   async looksLikeArchive(file) {
     const content = await this.app.vault.cachedRead(file);
     const lines = content.split("\n");
@@ -441,8 +437,7 @@ var NoteManager = class {
     const body = lines.filter((_, i) => !mask[i]).join("\n");
     return /^## \d{4}-\d{1,2}-\d{1,2}(?:\s|$)/m.test(body) && /^- \d{2}:\d{2}\r?\n\t/m.test(body);
   }
-  async getCurrentFilePath() {
-    const currentId = this.getCurrentPeriodId();
+  async getCurrentFilePath(currentId = this.getCurrentPeriodId()) {
     const cacheKey = `${this.settings.filePeriod}|${this.settings.storageFolder}|${currentId}`;
     if (this.currentFilePathCacheKey === cacheKey && this.currentFilePathCache) {
       return this.currentFilePathCache;
@@ -477,7 +472,6 @@ var NoteManager = class {
     this.currentFilePathCacheKey = cacheKey;
     return result;
   }
-  /* ---------- 文件操作 ---------- */
   async ensureDirectoryExists(dirPath) {
     if (!dirPath)
       return;
@@ -496,7 +490,6 @@ var NoteManager = class {
       }
     }
   }
-  /* 返回 { file, created }：created 标记文件是否由本次调用创建，供失败回滚判断（只删自己建的） */
   async ensureFileExists(filePath, initialContent) {
     const existing = this.app.vault.getAbstractFileByPath(filePath);
     if (existing instanceof import_obsidian2.TFile)
@@ -512,47 +505,41 @@ var NoteManager = class {
       throw e;
     }
   }
-  /** 确保当前周期文件存在（仅创建，不追加条目） */
   async ensureCurrentFile() {
     const filePath = await this.getCurrentFilePath();
     const { file } = await this.ensureFileExists(filePath, "");
     return file;
   }
-  /* ---------- 追加一条闪念 ---------- */
   async appendEntry(content) {
-    return this.enqueueWrite(() => this._appendEntryUnchecked(content));
+    const now = /* @__PURE__ */ new Date();
+    return this.enqueueWrite(() => this._appendEntryUnchecked(content, now));
   }
-  async _appendEntryUnchecked(content) {
-    const filePath = await this.getCurrentFilePath();
-    let file;
-    let createdByUs = false;
+  async _appendEntryUnchecked(content, now) {
+    const period = this.getCurrentPeriodId(now);
+    const filePath = await this.getCurrentFilePath(period);
+    const todayStr = this.getTodayStr(now);
+    const indented = content.split(/\r?\n/).map((line) => "	" + line).join("\n");
+    const entry = `- ${this.getTimeStr(now)}
+${indented}`;
+    const append = (existing) => applyFleetingAppend(existing, todayStr, entry);
+    let ensured;
     try {
-      const ensured = await this.ensureFileExists(filePath, "");
-      file = ensured.file;
-      createdByUs = ensured.created;
+      ensured = await this.ensureFileExists(filePath, append(""));
     } catch (e) {
       throw new Error(tr("error.openFile", { path: String(filePath), msg: errorText(e) }));
     }
-    const todayStr = this.getTodayStr();
-    const timeStr = this.getTimeStr();
-    const indented = content.split("\n").map((l) => "	" + l).join("\n");
-    const entry = `- ${timeStr}
-${indented}`;
-    try {
+    const { file, created } = ensured;
+    if (!created) {
       this.lastWritePath = file.path;
-      await this.app.vault.process(file, (existing) => applyFleetingAppend(existing, todayStr, entry));
-    } catch (e) {
-      this.lastWritePath = null;
-      if (createdByUs) {
-        try {
-          await this.app.vault.delete(file);
-        } catch (deleteErr) {
-          console.error("FleetingNotes cleanup created file failed:", deleteErr);
-        }
+      try {
+        await this.app.vault.process(file, append);
+      } catch (e) {
+        throw new Error(tr("error.writeFile", { path: String(file.path), msg: errorText(e) }));
+      } finally {
+        this.lastWritePath = null;
       }
-      throw new Error(tr("error.writeFile", { path: String(file.path), msg: errorText(e) }));
     }
-    const defaultName = `${this.getCurrentPeriodId()}.md`;
+    const defaultName = `${period}.md`;
     if (file.name !== defaultName && !this._acceptedFallbackNames.has(file.name)) {
       this._acceptedFallbackNames.add(file.name);
       this.settings.acceptedFallbackNames = [...this._acceptedFallbackNames];
@@ -560,7 +547,6 @@ ${indented}`;
       new import_obsidian2.Notice(tr("notice.writeTarget", { name: String(file.name) }));
     }
   }
-  /* ---------- 获取最近记录 ---------- */
   async getRecentEntries() {
     const files = await this.collectRecentFiles();
     const entries = [];
@@ -579,7 +565,6 @@ ${indented}`;
       return true;
     });
   }
-  /* 根据当前周期收集需要扫描的文件（先试探已知路径，未命中再全量扫描兜底） */
   async collectRecentFiles() {
     const folder = this.settings.storageFolder;
     const now = /* @__PURE__ */ new Date();
@@ -609,8 +594,6 @@ ${indented}`;
     }
     return keep;
   }
-  /* 返回覆盖"徽章统计所需日期区间"（当前自然周 ∪ 当前自然月）的周期 id 列表，跨月/跨年自动并入相邻周期。
-     列表自身的显示范围过滤由视图层完成；这里覆盖周∪月可保证月初/月末/跨年时本周、本月徽章不少计 */
   getRecentPeriodIds(now, filePeriod) {
     const ids = [];
     const seen = /* @__PURE__ */ new Set();
@@ -651,9 +634,9 @@ ${indented}`;
     const localSeen = /* @__PURE__ */ new Map();
     for (let i = 0; i < lines.length; i++) {
       if (mask[i]) continue;
-      const dateMatch = lines[i].match(/^## (\d{4})-(\d{1,2})-(\d{1,2})(?=\s|$)/);
-      if (dateMatch) {
-        currentDate = `${dateMatch[1]}-${dateMatch[2].padStart(2, "0")}-${dateMatch[3].padStart(2, "0")}`;
+      const header = dayHeader(lines[i]);
+      if (header) {
+        currentDate = header;
         continue;
       }
       if (/^#{1,2} /.test(lines[i])) {
@@ -753,10 +736,11 @@ var HomepageView = class extends import_obsidian3.ItemView {
       this.resizeObserver = null;
     }
     const root = this.containerEl.children[1];
-    this.resizeObserver = new ResizeObserver(() => {
-      this.updateNarrowClass(root);
-    });
-    this.resizeObserver.observe(root);
+    const win = root.ownerDocument.defaultView || window;
+    if (win.ResizeObserver) {
+      this.resizeObserver = new win.ResizeObserver(() => this.updateNarrowClass(root));
+      this.resizeObserver.observe(root);
+    }
     this.updateNarrowClass(root);
   }
   updateNarrowClass(root) {
@@ -971,28 +955,16 @@ var HomepageView = class extends import_obsidian3.ItemView {
     }
     tryFocus(this.app.workspace.getActiveViewOfType(import_obsidian3.MarkdownView));
   }
-  /* entry.line 是解析时的快照，文件被编辑过会漂移；先校验快照行（形状 + 时间戳都要对上），失效则按 日期+时间 在文件内重搜 */
   async resolveEntryLine(file, line, entry) {
-    const content = await this.app.vault.cachedRead(file);
-    const lines = content.split("\n");
-    const snapshotOk = entry ? line >= 0 && line < lines.length && new RegExp(`^- ${entry.time}(?:\\s|$)`).test(lines[line]) : line >= 0 && line < lines.length && /^- \d{2}:\d{2}/.test(lines[line]);
-    if (snapshotOk) {
-      return line;
-    }
-    if (!entry) return -1;
-    const dateRe = buildDayHeaderRegex(entry.date);
-    const startIdx = lines.findIndex((l) => dateRe.test(l));
-    if (startIdx === -1) return -1;
-    const timeRe = new RegExp(`^- ${entry.time}(?:\\s|$)`);
-    for (let i = startIdx + 1; i < lines.length; i++) {
-      if (/^## /.test(lines[i])) break;
-      if (timeRe.test(lines[i])) return i;
-    }
-    return -1;
+    const entries = [];
+    await this.noteManager.parseEntriesFromFile(file, entries);
+    if (!entry) return entries.some((item) => item.line === line) ? line : -1;
+    const match = entries.find((item) => {
+      var _a;
+      return item.date === entry.date && item.time === entry.time && item.content === entry.content && item.occurrence === ((_a = entry.occurrence) != null ? _a : 1);
+    });
+    return match ? match.line : -1;
   }
-  /* 等待编辑器文档就绪后定位。openFile/file-open 触发时编辑器文档可能尚未加载完成
-     （lineCount 偏小），直接 setCursor 会落在空文档上、文档加载后被重置回开头；
-     短重试直到行数覆盖目标行。返回是否成功定位 */
   async focusLineWhenReady(view, line) {
     for (let tries = 0; tries < 20; tries++) {
       if (view && view.containerEl && !view.containerEl.isConnected) return false;
@@ -1183,7 +1155,6 @@ var FleetingNotesPlugin = class extends import_obsidian5.Plugin {
       }
     }, delay);
   }
-  /* 判断变更文件是否与当前周期/显示范围相关：无关文件（如按月归档时的日记 2026-08-30.md）不再触发重扫与重渲染 */
   isRelevantArchiveFile(file, invalidateCache = false) {
     if (!(file instanceof import_obsidian5.TFile)) return false;
     const folder = this.settings.storageFolder;
@@ -1225,7 +1196,6 @@ var FleetingNotesPlugin = class extends import_obsidian5.Plugin {
       });
     }
   }
-  /* 校验存储目录输入：反斜杠转正斜杠、去首尾空白、去尾斜杠、禁止 .. 段 */
   sanitizeFolder(raw) {
     if (!raw) return "";
     let v = String(raw).trim().replace(/\\/g, "/").replace(/\/+/g, "/").replace(/\/+$/, "");

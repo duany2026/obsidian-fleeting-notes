@@ -43,7 +43,6 @@ export default class FleetingNotesPlugin extends Plugin {
     );
     this.registerEvent(
       this.app.vault.on("modify", (file) => {
-        // 自写回声只跳过一次：这瓶 modify 是本插件刚才写入触发的，submit 流程已经刷过界面
         if (file instanceof TFile && this.noteManager.lastWritePath === file.path) {
           this.noteManager.lastWritePath = null;
           return;
@@ -64,8 +63,6 @@ export default class FleetingNotesPlugin extends Plugin {
     this.registerEvent(
       this.app.vault.on("rename", (file, oldPath) => this.handleFileRename(file, oldPath))
     );
-    // 跨零点把「今日」翻篇：徽标与显示范围是渲染时的快照，不主动刷新会整晚停在昨天；
-    // 同时清掉按周期算好的归档路径缓存，跨月/跨周/跨年后新记录要落到新文件
     this._lastDateStr = this.noteManager.getTodayStr();
     this.registerInterval(window.setInterval(() => {
       const today = this.noteManager.getTodayStr();
@@ -83,7 +80,6 @@ export default class FleetingNotesPlugin extends Plugin {
     }
     this._refreshTimer = setTimeout(() => {
       this._refreshTimer = null;
-      // 同时打开多个主页视图（拆分页签）时全部刷新，避免后台视图停留在旧数据
       for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_HOMEPAGE)) {
         if (leaf.view instanceof HomepageView) {
           leaf.view.refresh();
@@ -91,7 +87,6 @@ export default class FleetingNotesPlugin extends Plugin {
       }
     }, delay);
   }
-  /* 判断变更文件是否与当前周期/显示范围相关：无关文件（如按月归档时的日记 2026-08-30.md）不再触发重扫与重渲染 */
   isRelevantArchiveFile(file, invalidateCache = false) {
     if (!(file instanceof TFile)) return false;
     const folder = this.settings.storageFolder;
@@ -126,8 +121,6 @@ export default class FleetingNotesPlugin extends Plugin {
     if (this._saveTimer) {
       clearTimeout(this._saveTimer);
       this._saveTimer = null;
-      // 300ms 防抖窗口内禁用/退出时立即落盘，避免最后一批设置变更丢失；
-      // 等待中的调用方在落盘（成功或失败）后统一放行
       const resolvers = this._saveResolvers || [];
       this._saveResolvers = [];
       void this.saveData(this.settings).catch((e) => console.error("FleetingNotes saveData on unload failed:", e)).finally(() => {
@@ -135,7 +128,6 @@ export default class FleetingNotesPlugin extends Plugin {
       });
     }
   }
-  /* 校验存储目录输入：反斜杠转正斜杠、去首尾空白、去尾斜杠、禁止 .. 段 */
   sanitizeFolder(raw) {
     if (!raw) return "";
     let v = String(raw).trim().replace(/\\/g, "/").replace(/\/+/g, "/").replace(/\/+$/, "");
@@ -157,8 +149,6 @@ export default class FleetingNotesPlugin extends Plugin {
     if (this._saveTimer) {
       clearTimeout(this._saveTimer);
     }
-    // 防抖窗口内多次调用都等最后一次真实落盘：旧实现会把早前的 promise 提前 resolve，
-    // 调用方 await 到的并不是"已保存"
     this._saveResolvers = this._saveResolvers || [];
     return new Promise((resolve) => {
       this._saveResolvers.push(resolve);
