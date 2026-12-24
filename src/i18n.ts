@@ -1,4 +1,4 @@
-import { getLanguage, moment } from "obsidian";
+import { getLanguage, moment, requireApiVersion } from "obsidian";
 
 const zhCN = {
   "plugin.name": "闪念笔记",
@@ -253,7 +253,9 @@ export function resolveLanguage(code: unknown): Lang {
 export function initLanguage(): Lang {
   let code: string | undefined;
   try {
-    code = typeof getLanguage === "function" ? getLanguage() : moment.locale();
+    // getLanguage() 自 Obsidian 1.8.7 起提供；更早的版本用 moment.locale() 回退。
+    // 这里用官方 requireApiVersion 做版本判断（上架审核认这个写法）。
+    code = requireApiVersion("1.8.7") ? getLanguage() : moment.locale();
   } catch {
     code = undefined;
   }

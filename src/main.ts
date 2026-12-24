@@ -8,8 +8,8 @@ import { FleetingSettingTab } from "./settings";
 export default class FleetingNotesPlugin extends Plugin {
 	settings: FleetingNotesSettings = DEFAULT_SETTINGS;
 	noteManager!: NoteManager;
-	private _refreshTimer: ReturnType<typeof setTimeout> | null;
-	private _saveTimer: ReturnType<typeof setTimeout> | null;
+	private _refreshTimer: number | null;
+	private _saveTimer: number | null;
 	private _saveResolvers: Array<(value?: unknown) => void>;
 	private _lastDateStr: string;
 
@@ -76,9 +76,9 @@ export default class FleetingNotesPlugin extends Plugin {
   }
   scheduleRefresh(delay) {
     if (this._refreshTimer) {
-      clearTimeout(this._refreshTimer);
+      window.clearTimeout(this._refreshTimer);
     }
-    this._refreshTimer = setTimeout(() => {
+    this._refreshTimer = window.setTimeout(() => {
       this._refreshTimer = null;
       for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_HOMEPAGE)) {
         if (leaf.view instanceof HomepageView) {
@@ -115,11 +115,11 @@ export default class FleetingNotesPlugin extends Plugin {
   }
   onunload() {
     if (this._refreshTimer) {
-      clearTimeout(this._refreshTimer);
+      window.clearTimeout(this._refreshTimer);
       this._refreshTimer = null;
     }
     if (this._saveTimer) {
-      clearTimeout(this._saveTimer);
+      window.clearTimeout(this._saveTimer);
       this._saveTimer = null;
       const resolvers = this._saveResolvers || [];
       this._saveResolvers = [];
@@ -147,22 +147,24 @@ export default class FleetingNotesPlugin extends Plugin {
     this.noteManager.updateSettings(this.settings);
     this.scheduleRefresh(0);
     if (this._saveTimer) {
-      clearTimeout(this._saveTimer);
+      window.clearTimeout(this._saveTimer);
     }
     this._saveResolvers = this._saveResolvers || [];
     return new Promise((resolve) => {
       this._saveResolvers.push(resolve);
-      this._saveTimer = setTimeout(async () => {
+      this._saveTimer = window.setTimeout(() => {
         this._saveTimer = null;
         const resolvers = this._saveResolvers;
         this._saveResolvers = [];
-        try {
-          await this.saveData(this.settings);
-        } catch (e) {
-          console.error("FleetingNotes saveData failed:", e);
-          new Notice(tr("notice.saveSettingsFailed"));
-        }
-        for (const r of resolvers) r();
+        void (async () => {
+          try {
+            await this.saveData(this.settings);
+          } catch (e) {
+            console.error("FleetingNotes saveData failed:", e);
+            new Notice(tr("notice.saveSettingsFailed"));
+          }
+          for (const r of resolvers) r();
+        })();
       }, 300);
     });
   }

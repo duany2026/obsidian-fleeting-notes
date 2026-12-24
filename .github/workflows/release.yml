@@ -78,19 +78,6 @@ jobs:
             manifest.json
             styles.css
 
-      - name: 打包手动安装用的 ZIP
-        run: |
-          set -euo pipefail
-          VER="${GITHUB_REF_NAME}"
-          rm -rf dist
-          mkdir -p dist/fleeting-notes-capture
-          # 逐个点名，不用通配：本地 data.json 存着作者自己的数据文件路径，
-          # 带进发行版会让新用户跳过自动扫描并指向一个他们库里不存在的文件
-          cp main.js manifest.json styles.css versions.json README.md LICENSE dist/fleeting-notes-capture/
-          cd dist
-          zip -r "fleeting-notes-capture-${VER}.zip" fleeting-notes-capture
-          ls -l
-
       - name: 从 README 版本记录提取发行说明
         run: |
           set -euo pipefail
@@ -104,7 +91,6 @@ jobs:
           if [ ! -s RELEASE_NOTES.md ]; then
             printf '闪念笔记 %s\n' "$VER" > RELEASE_NOTES.md
           fi
-          printf '\n下载 `fleeting-notes-capture-%s.zip`，解压后把 `fleeting-notes-capture` 文件夹放进笔记库 `.obsidian/plugins/`。\n' "$VER" >> RELEASE_NOTES.md
           head -20 RELEASE_NOTES.md
 
       - name: 创建 / 更新 Release
@@ -119,8 +105,8 @@ jobs:
         run: |
           set -uo pipefail
           # 官方要求 main.js / manifest.json / styles.css 作为三个独立的二进制附件上传：
-          # Obsidian 客户端逐个下载这三份，ZIP 它不认。ZIP 仍然保留，供手动安装与本地备份。
-          ASSETS=(main.js manifest.json styles.css dist/fleeting-notes-capture-*.zip)
+          # Obsidian 客户端只认这三份；多出的 ZIP 会被审核标成「不支持的额外文件」，故不再上传。
+          ASSETS=(main.js manifest.json styles.css)
           publish() {
             export GH_TOKEN="$1"
             if gh release view "$TAG" >/dev/null 2>&1; then

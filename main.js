@@ -266,7 +266,7 @@ function resolveLanguage(code) {
 function initLanguage() {
   let code;
   try {
-    code = typeof import_obsidian.getLanguage === "function" ? (0, import_obsidian.getLanguage)() : import_obsidian.moment.locale();
+    code = (0, import_obsidian.requireApiVersion)("1.8.7") ? (0, import_obsidian.getLanguage)() : import_obsidian.moment.locale();
   } catch (e) {
     code = void 0;
   }
@@ -709,17 +709,17 @@ var HomepageView = class extends import_obsidian3.ItemView {
     return "zap";
   }
   async onOpen() {
-    await this.buildSkeleton();
+    this.buildSkeleton();
     this.setupResizeObserver();
     await this.refreshContent();
   }
   async onClose() {
     if (this._openFileTimer) {
-      clearTimeout(this._openFileTimer);
+      window.clearTimeout(this._openFileTimer);
       this._openFileTimer = null;
     }
     if (this._inputErrorTimer) {
-      clearTimeout(this._inputErrorTimer);
+      window.clearTimeout(this._inputErrorTimer);
       this._inputErrorTimer = null;
     }
     if (this.resizeObserver) {
@@ -779,7 +779,9 @@ var HomepageView = class extends import_obsidian3.ItemView {
       textArea.setCssProps({ height: Math.min(textArea.scrollHeight, 150) + "px" });
     };
     this._autoResize = autoResize;
-    submitBtn.addEventListener("click", () => this.handleSubmit(textArea));
+    submitBtn.addEventListener("click", () => {
+      void this.handleSubmit(textArea);
+    });
     textArea.addEventListener("input", autoResize);
     textArea.addEventListener("keydown", (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
@@ -936,7 +938,7 @@ var HomepageView = class extends import_obsidian3.ItemView {
       if (cleaned) return;
       cleaned = true;
       if (ref) this.app.workspace.offref(ref);
-      if (timeout) clearTimeout(timeout);
+      if (timeout) window.clearTimeout(timeout);
     };
     const ref = this.app.workspace.on("file-open", (opened) => {
       if (opened && opened.path !== filePath)
@@ -945,7 +947,7 @@ var HomepageView = class extends import_obsidian3.ItemView {
       tryFocus(this.app.workspace.getActiveViewOfType(import_obsidian3.MarkdownView));
     });
     this.registerEvent(ref);
-    const timeout = setTimeout(cleanup, 5e3);
+    const timeout = window.setTimeout(cleanup, 5e3);
     this._openFileTimer = timeout;
     try {
       await leaf.openFile(file);
@@ -978,7 +980,7 @@ var HomepageView = class extends import_obsidian3.ItemView {
         return true;
       }
       if (line < 0) return false;
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await new Promise((resolve) => window.setTimeout(resolve, 100));
     }
     return false;
   }
@@ -987,8 +989,8 @@ var HomepageView = class extends import_obsidian3.ItemView {
     const text = textArea.value.trim();
     if (!text) {
       textArea.addClass("fn-input-error");
-      if (this._inputErrorTimer) clearTimeout(this._inputErrorTimer);
-      this._inputErrorTimer = setTimeout(() => {
+      if (this._inputErrorTimer) window.clearTimeout(this._inputErrorTimer);
+      this._inputErrorTimer = window.setTimeout(() => {
         this._inputErrorTimer = null;
         textArea.removeClass("fn-input-error");
       }, 1500);
@@ -1144,9 +1146,9 @@ var FleetingNotesPlugin = class extends import_obsidian5.Plugin {
   }
   scheduleRefresh(delay) {
     if (this._refreshTimer) {
-      clearTimeout(this._refreshTimer);
+      window.clearTimeout(this._refreshTimer);
     }
-    this._refreshTimer = setTimeout(() => {
+    this._refreshTimer = window.setTimeout(() => {
       this._refreshTimer = null;
       for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_HOMEPAGE)) {
         if (leaf.view instanceof HomepageView) {
@@ -1183,11 +1185,11 @@ var FleetingNotesPlugin = class extends import_obsidian5.Plugin {
   }
   onunload() {
     if (this._refreshTimer) {
-      clearTimeout(this._refreshTimer);
+      window.clearTimeout(this._refreshTimer);
       this._refreshTimer = null;
     }
     if (this._saveTimer) {
-      clearTimeout(this._saveTimer);
+      window.clearTimeout(this._saveTimer);
       this._saveTimer = null;
       const resolvers = this._saveResolvers || [];
       this._saveResolvers = [];
@@ -1215,22 +1217,24 @@ var FleetingNotesPlugin = class extends import_obsidian5.Plugin {
     this.noteManager.updateSettings(this.settings);
     this.scheduleRefresh(0);
     if (this._saveTimer) {
-      clearTimeout(this._saveTimer);
+      window.clearTimeout(this._saveTimer);
     }
     this._saveResolvers = this._saveResolvers || [];
     return new Promise((resolve) => {
       this._saveResolvers.push(resolve);
-      this._saveTimer = setTimeout(async () => {
+      this._saveTimer = window.setTimeout(() => {
         this._saveTimer = null;
         const resolvers = this._saveResolvers;
         this._saveResolvers = [];
-        try {
-          await this.saveData(this.settings);
-        } catch (e) {
-          console.error("FleetingNotes saveData failed:", e);
-          new import_obsidian5.Notice(tr("notice.saveSettingsFailed"));
-        }
-        for (const r of resolvers) r();
+        void (async () => {
+          try {
+            await this.saveData(this.settings);
+          } catch (e) {
+            console.error("FleetingNotes saveData failed:", e);
+            new import_obsidian5.Notice(tr("notice.saveSettingsFailed"));
+          }
+          for (const r of resolvers) r();
+        })();
       }, 300);
     });
   }

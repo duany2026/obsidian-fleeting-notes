@@ -17,8 +17,8 @@ export class HomepageView extends ItemView {
 	private monthBadge: HTMLElement | null;
 	private listCount: HTMLElement | null;
 	private listEl: HTMLElement | null;
-	private _openFileTimer: ReturnType<typeof setTimeout> | null;
-	private _inputErrorTimer: ReturnType<typeof setTimeout> | null;
+	private _openFileTimer: number | null;
+	private _inputErrorTimer: number | null;
 	private _autoResize: (() => void) | null;
 
   constructor(leaf: WorkspaceLeaf, noteManager: NoteManager, settings: FleetingNotesSettings) {
@@ -45,17 +45,17 @@ export class HomepageView extends ItemView {
     return "zap";
   }
   async onOpen() {
-    await this.buildSkeleton();
+    this.buildSkeleton();
     this.setupResizeObserver();
     await this.refreshContent();
   }
   async onClose() {
     if (this._openFileTimer) {
-      clearTimeout(this._openFileTimer);
+      window.clearTimeout(this._openFileTimer);
       this._openFileTimer = null;
     }
     if (this._inputErrorTimer) {
-      clearTimeout(this._inputErrorTimer);
+      window.clearTimeout(this._inputErrorTimer);
       this._inputErrorTimer = null;
     }
     if (this.resizeObserver) {
@@ -115,7 +115,7 @@ export class HomepageView extends ItemView {
       textArea.setCssProps({ height: Math.min(textArea.scrollHeight, 150) + "px" });
     };
     this._autoResize = autoResize;
-    submitBtn.addEventListener("click", () => this.handleSubmit(textArea));
+    submitBtn.addEventListener("click", () => { void this.handleSubmit(textArea); });
     textArea.addEventListener("input", autoResize);
     textArea.addEventListener("keydown", (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
@@ -272,7 +272,7 @@ export class HomepageView extends ItemView {
       if (cleaned) return;
       cleaned = true;
       if (ref) this.app.workspace.offref(ref);
-      if (timeout) clearTimeout(timeout);
+      if (timeout) window.clearTimeout(timeout);
     };
     const ref = this.app.workspace.on("file-open", (opened) => {
       if (opened && opened.path !== filePath)
@@ -281,7 +281,7 @@ export class HomepageView extends ItemView {
       tryFocus(this.app.workspace.getActiveViewOfType(MarkdownView));
     });
     this.registerEvent(ref);
-    const timeout = setTimeout(cleanup, 5e3);
+    const timeout = window.setTimeout(cleanup, 5e3);
     this._openFileTimer = timeout;
     try {
       await leaf.openFile(file);
@@ -313,7 +313,7 @@ export class HomepageView extends ItemView {
         return true;
       }
       if (line < 0) return false;
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await new Promise((resolve) => window.setTimeout(resolve, 100));
     }
     return false;
   }
@@ -322,8 +322,8 @@ export class HomepageView extends ItemView {
     const text = textArea.value.trim();
     if (!text) {
       textArea.addClass("fn-input-error");
-      if (this._inputErrorTimer) clearTimeout(this._inputErrorTimer);
-      this._inputErrorTimer = setTimeout(() => {
+      if (this._inputErrorTimer) window.clearTimeout(this._inputErrorTimer);
+      this._inputErrorTimer = window.setTimeout(() => {
         this._inputErrorTimer = null;
         textArea.removeClass("fn-input-error");
       }, 1500);

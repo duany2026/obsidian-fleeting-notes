@@ -1,19 +1,26 @@
+# Fleeting Notes Capture
+
+An Obsidian plugin for capturing fleeting ideas from a home panel and archiving them into monthly, weekly, or yearly Markdown files. Entries are grouped by date, recent notes show on the home view, and it works on mobile.
+
+- **Quick capture** — type in the home panel, then click Save or press `Ctrl+Enter` (desktop).
+- **Automatic archiving** — entries are written into one Markdown file per month, week, or year, grouped by date and ordered by time.
+- **Flexible period** — archive monthly (`2026-06.md`), weekly (`2026-W23.md`), or yearly (`2026.md`).
+- **Recent entries** — the home view lists this month / week / today, with count badges.
+- **Jump to source** — click the arrow on an entry to open the archive file at that exact line. Renamed archive files are still recognized.
+- **Robust parsing** — date headings with notes (e.g. `## 2026-06-01 meeting`) are still appended and parsed correctly.
+- **Mobile ready** — `isDesktopOnly: false`, with a layout adapted for phones.
+- **UI languages** — follows Obsidian's language setting: Simplified Chinese, Traditional Chinese, or English; anything else falls back to English. No separate setting.
+- **Archive format is language-neutral** (`2026-06.md`, `## 2026-06-01`, `- 13:40`), so switching the interface language never affects existing notes.
+
+Install from Obsidian's Community Plugins directory (search **Fleeting Notes Capture**), or see [安装](#安装) below for manual / BRAT installation. MIT license — see [LICENSE](./LICENSE).
+
+---
+
 # 闪念笔记
 
 一个 Obsidian 插件：在主页面板内快速记录零散想法（闪念），自动按周期归档到 Markdown 文件，按日期分组展示，支持手机端。
 
-安装：Obsidian 设置 → 第三方插件 → 浏览，搜「Fleeting Notes Capture」→ 安装启用。手动安装 / BRAT 方式见[文末](#安装)。
-
-## Fleeting Notes Capture
-
-An Obsidian plugin for capturing fleeting ideas from a home panel and archiving them into monthly, weekly, or yearly Markdown files. Entries are grouped by date, recent notes show on the home view, and it works on mobile.
-
-- **UI languages**: follows Obsidian's language — Simplified Chinese, Traditional Chinese, or English; anything else falls back to English. No separate setting.
-- **Archive format is language-neutral** (`2026-06.md`, `## 2026-06-01`, `- 13:40`), so switching the interface language never affects existing notes.
-- **Usage**: lightning ribbon icon (or "Open fleeting notes" command) → type, `Ctrl+Enter` to save → arrow icon jumps to the source line. Renamed archive files are still recognized.
-- MIT license — see [LICENSE](./LICENSE).
-
----
+安装：Obsidian 设置 → 第三方插件 → 浏览，搜「Fleeting Notes Capture」→ 安装启用。手动安装 / BRAT 方式见[安装](#安装)。
 
 ## 功能特性
 
@@ -86,8 +93,8 @@ An Obsidian plugin for capturing fleeting ideas from a home panel and archiving 
 
 **手动安装**：
 
-1. 打开本仓库的 [Releases 页面](https://github.com/duany2026/obsidian-fleeting-notes/releases)，下载最新版本的 ZIP（或 `main.js`、`manifest.json`、`styles.css` 三个文件）
-2. 解压得到文件夹 `fleeting-notes-capture`，放进 `<库>/.obsidian/plugins/`
+1. 打开本仓库的 [Releases 页面](https://github.com/duany2026/obsidian-fleeting-notes/releases)，下载最新版本的 `main.js`、`manifest.json`、`styles.css` 三个文件（Obsidian 只认这三份文件，Release 不再附带 ZIP 包）
+2. 在笔记库的 `.obsidian/plugins/` 下新建文件夹 `fleeting-notes-capture`，把三个文件放进去
 3. 重启 Obsidian → 设置 → 第三方插件 → 启用「Fleeting Notes Capture」
 
 **BRAT**：安装 [BRAT](https://github.com/TfTHacker/obsidian42-brat) 插件，添加仓库地址 `https://github.com/duany2026/obsidian-fleeting-notes`，可自动更新。
@@ -95,6 +102,12 @@ An Obsidian plugin for capturing fleeting ideas from a home panel and archiving 
 ---
 
 ## 版本记录
+
+### 1.3.2（2026-12-24）
+
+- 上架修复：界面语言读取改用带版本判断的官方接口（`requireApiVersion("1.8.7")`），不再触发「使用了高于最低支持版本的接口」的审核错误；最低支持版本仍为 Obsidian 1.7.2，旧版本自动走兼容回退，界面与行为不变
+- 上架整理：README 首屏改为英文说明在前，满足社区目录的英文说明要求；Release 附件只保留 `main.js`、`manifest.json`、`styles.css` 三个 Obsidian 识别的文件，不再附带 ZIP 包
+- 内部：定时器改用 `window.setTimeout` / `window.clearTimeout`，兼容弹出窗口
 
 ### 1.3.1（2026-12-13）
 
@@ -174,7 +187,7 @@ An Obsidian plugin for capturing fleeting ideas from a home panel and archiving 
 
 ## 开发
 
-插件由 `src/` 下的 TypeScript 源码经 esbuild 打包为 `main.js`，源码随仓库保存。运行 `npm install` 后执行 `npm run build` 可重新生成 `main.js`；发布压缩包只包含运行所需文件，不携带 `src/` 与开发依赖。
+插件由 `src/` 下的 TypeScript 源码经 esbuild 打包为 `main.js`，源码随仓库保存。运行 `npm install` 后执行 `npm run build` 可重新生成 `main.js`；发行版只包含运行所需文件，不携带 `src/` 与开发依赖。
 
 发布打包时只包含 `main.js`、`manifest.json`、`styles.css`（可选 `versions.json`），**不要携带本地 `data.json`**——其中存的是作者本机的个人设置（如存储目录），会干扰新用户的初始化。
 
