@@ -93,22 +93,20 @@ export class HomepageView extends ItemView {
     root.addClass("fn-homepage");
     this.updateNarrowClass(root);
     const stickyTop = root.createDiv({ cls: "fn-sticky-top" });
-    const header = stickyTop.createDiv({ cls: "fn-header" });
-    const headerLeft = header.createDiv({ cls: "fn-header-left" });
-    const headerSub = headerLeft.createDiv({ cls: "fn-header-sub" });
-    this.headerDate = headerSub.createSpan({ cls: "fn-header-date" });
-    headerSub.createSpan({ cls: "fn-header-dot", text: "\xB7" });
-    this.todayBadge = headerSub.createSpan({ cls: "fn-header-badge fn-badge-high" });
-    headerSub.createSpan({ cls: "fn-header-dot", text: "\xB7" });
-    this.weekBadge = headerSub.createSpan({ cls: "fn-header-badge" });
-    headerSub.createSpan({ cls: "fn-header-dot", text: "\xB7" });
-    this.monthBadge = headerSub.createSpan({ cls: "fn-header-badge" });
-    const inputArea = stickyTop.createDiv({ cls: "fn-input-area" });
-    const textArea = inputArea.createEl("textarea", {
+    const topbar = stickyTop.createDiv({ cls: "fn-topbar" });
+    const dateWrap = topbar.createDiv({ cls: "fn-topbar-date" });
+    this.headerDate = dateWrap.createSpan({ cls: "fn-header-date" });
+    const badges = topbar.createDiv({ cls: "fn-badges" });
+    this.todayBadge = badges.createSpan({ cls: "fn-pill fn-pill-today" });
+    this.weekBadge = badges.createSpan({ cls: "fn-pill fn-pill-week" });
+    this.monthBadge = badges.createSpan({ cls: "fn-pill fn-pill-month" });
+    const composer = stickyTop.createDiv({ cls: "fn-composer" });
+    const textArea = composer.createEl("textarea", {
       cls: "fn-input",
       attr: { placeholder: tr("view.placeholder"), rows: "3" }
     });
-    const submitBtn = inputArea.createEl("button", { cls: "fn-submit-btn" });
+    const composerFoot = composer.createDiv({ cls: "fn-composer-foot" });
+    const submitBtn = composerFoot.createEl("button", { cls: "fn-submit-btn" });
     submitBtn.createSpan({ text: tr("view.submit") });
     const autoResize = () => {
       textArea.setCssProps({ height: "auto" });
@@ -161,6 +159,10 @@ export class HomepageView extends ItemView {
       const monthCount = entries.filter((e) => e.date.startsWith(monthStr)).length;
       if (this.monthBadge)
         this.monthBadge.setText(tr("view.badge.month", { n: monthCount }));
+      const activeRange = this.settings.displayRange;
+      if (this.todayBadge) this.todayBadge.toggleClass("is-active", activeRange === "today");
+      if (this.weekBadge) this.weekBadge.toggleClass("is-active", activeRange === "week");
+      if (this.monthBadge) this.monthBadge.toggleClass("is-active", activeRange === "month");
       const filtered = entries.filter((e) => {
         switch (this.settings.displayRange) {
           case "today":
@@ -193,28 +195,31 @@ export class HomepageView extends ItemView {
         }
       } else {
         let lastDate = "";
+        let dayBody: HTMLElement | null = null;
         for (const entry of filtered) {
           if (entry.date !== lastDate) {
-            const sep = this.listEl.createDiv({ cls: "fn-date-sep" });
-            sep.createDiv({ cls: "fn-sep-line" });
-            const sepDot = sep.createDiv({ cls: "fn-sep-dot" });
-            const sepLabel = sep.createDiv({ cls: "fn-sep-label" });
+            const day = this.listEl.createDiv({ cls: "fn-day" });
+            const dayHead = day.createDiv({ cls: "fn-day-head" });
+            const chip = dayHead.createSpan({ cls: "fn-day-chip" });
             const yesterday = new Date(now);
             yesterday.setDate(yesterday.getDate() - 1);
             const yesterdayStr = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, "0")}-${String(yesterday.getDate()).padStart(2, "0")}`;
             if (entry.date === todayStr) {
-              sepLabel.createSpan({ cls: "fn-sep-today", text: tr("view.today") });
-              sepLabel.createSpan({ cls: "fn-sep-date", text: entry.date });
-              sepDot.addClass("fn-sep-dot-today");
+              day.addClass("fn-day-current");
+              chip.createSpan({ cls: "fn-day-rel", text: tr("view.today") });
+              chip.createSpan({ cls: "fn-day-date", text: entry.date });
             } else if (entry.date === yesterdayStr) {
-              sepLabel.createSpan({ cls: "fn-sep-today", text: tr("view.yesterday") });
-              sepLabel.createSpan({ cls: "fn-sep-date", text: entry.date });
+              chip.createSpan({ cls: "fn-day-rel", text: tr("view.yesterday") });
+              chip.createSpan({ cls: "fn-day-date", text: entry.date });
             } else {
-              sepLabel.createSpan({ text: entry.date });
+              chip.createSpan({ text: entry.date });
             }
+            dayHead.createDiv({ cls: "fn-day-line" });
+            dayBody = day.createDiv({ cls: "fn-day-list" });
             lastDate = entry.date;
           }
-          const item = this.listEl.createDiv({ cls: "fn-item" });
+          if (!dayBody) continue;
+          const item = dayBody.createDiv({ cls: "fn-item" });
           const contentCol = item.createDiv({ cls: "fn-item-content-col" });
           contentCol.createDiv({ cls: "fn-item-content", text: entry.content });
           const rightCol = item.createDiv({ cls: "fn-item-right-col" });
