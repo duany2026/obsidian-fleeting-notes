@@ -299,6 +299,17 @@ function frontmatterEnd(lines) {
   }
   return -1;
 }
+var LIST_ITEM = /^ {0,3}(?:[-*+]|\d{1,9}[.)])(?:\s|$)/;
+function fenceInListItem(lines, openIdx, start, fenceIndent) {
+  for (let k = openIdx - 1; k >= start; k--) {
+    const raw = lines[k].replace(/\r$/, "");
+    if (!raw.trim()) continue;
+    if (LIST_ITEM.test(raw)) return true;
+    const indent = raw.match(/^[ \t]*/)[0].replace(/\t/g, "    ").length;
+    if (indent < fenceIndent) return false;
+  }
+  return false;
+}
 function fenceMask(lines) {
   const start = frontmatterEnd(lines) + 1;
   const mask = new Array(lines.length).fill(false);
@@ -306,6 +317,7 @@ function fenceMask(lines) {
   let openLine = -1;
   let marker = "";
   let fenceIndent = 0;
+  let inList = false;
   for (let i = start; i < lines.length; i++) {
     const raw = lines[i].replace(/\r$/, "");
     const match = raw.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
@@ -313,15 +325,21 @@ function fenceMask(lines) {
       if (match && match[1].startsWith(marker) && !match[2].trim()) {
         mask[i] = true;
         openLine = -1;
-      } else if (raw.trim() && raw.match(/^[ \t]*/)[0].replace(/\t/g, "    ").length < fenceIndent) {
+        continue;
+      }
+      const indent = raw.match(/^[ \t]*/)[0].replace(/\t/g, "    ").length;
+      if (inList && raw.trim() && indent < fenceIndent) {
         openLine = -1;
       } else {
         mask[i] = true;
+        continue;
       }
-    } else if (match && !(match[1][0] === "`" && match[2].includes("`"))) {
+    }
+    if (match && !(match[1][0] === "`" && match[2].includes("`"))) {
       marker = match[1];
       openLine = i;
       fenceIndent = raw.match(/^ */)[0].length;
+      inList = fenceInListItem(lines, i, start, fenceIndent);
       mask[i] = true;
     }
   }

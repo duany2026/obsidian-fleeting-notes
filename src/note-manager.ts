@@ -17,6 +17,22 @@ function frontmatterEnd(lines: string[]) {
   return -1;
 }
 
+// 列表项起始行：至多 3 空格缩进 + 列表标记 + 空格（或行尾）。
+const LIST_ITEM = /^ {0,3}(?:[-*+]|\d{1,9}[.)])(?:\s|$)/;
+
+// 围栏是否位于列表项内部：向前找最近的非空行，遇到列表项起始行即在列表项内；
+// 遇到缩进比围栏浅的非空行说明围栏在顶层（顶层围栏的内容不要求保持缩进）。
+function fenceInListItem(lines: string[], openIdx: number, start: number, fenceIndent: number) {
+  for (let k = openIdx - 1; k >= start; k--) {
+    const raw = lines[k].replace(/\r$/, "");
+    if (!raw.trim()) continue;
+    if (LIST_ITEM.test(raw)) return true;
+    const indent = raw.match(/^[ \t]*/)![0].replace(/\t/g, "    ").length;
+    if (indent < fenceIndent) return false;
+  }
+  return false;
+}
+
 function fenceMask(lines: string[]) {
   const start = frontmatterEnd(lines) + 1;
   const mask = new Array(lines.length).fill(false);
@@ -24,6 +40,7 @@ function fenceMask(lines: string[]) {
   let openLine = -1;
   let marker = "";
   let fenceIndent = 0;
+  let inList = false;
   for (let i = start; i < lines.length; i++) {
     // Tab 缩进是闪念正文，里面粘贴的围栏不能改变归档的分区。
     const raw = lines[i].replace(/\r$/, "");
@@ -32,17 +49,26 @@ function fenceMask(lines: string[]) {
       if (match && match[1].startsWith(marker) && !match[2].trim()) {
         mask[i] = true;
         openLine = -1;
-      } else if (raw.trim() && raw.match(/^[ \t]*/)![0].replace(/\t/g, "    ").length < fenceIndent) {
-        // 缩进围栏属于所在列表项：更浅缩进的正文行已经结束列表项，围栏随之闭合。
-        // 该行本身不属于围栏内容（可能是后一天的日期标题），不能遮罩。
+        continue;
+      }
+      const indent = raw.match(/^[ \t]*/)![0].replace(/\t/g, "    ").length;
+      // 只有列表项里的缩进围栏才随列表项结束而隐式闭合：更浅缩进的正文行已经结束列表项。
+      // 顶层围栏（可带至多 3 空格缩进）的内容不要求保持缩进，dedent 不能让它闭合，
+      // 否则围栏里的 flush-left 标题会被当成围栏外，新闪念会被写进代码块。
+      if (inList && raw.trim() && indent < fenceIndent) {
+        // 该行本身不属于围栏内容（可能是后一天的日期标题），不能遮罩；
+        // 它也可能是一个新的顶层围栏 opener，落到下面重新判定。
         openLine = -1;
       } else {
         mask[i] = true;
+        continue;
       }
-    } else if (match && !(match[1][0] === "`" && match[2].includes("`"))) {
+    }
+    if (match && !(match[1][0] === "`" && match[2].includes("`"))) {
       marker = match[1];
       openLine = i;
       fenceIndent = raw.match(/^ */)![0].length;
+      inList = fenceInListItem(lines, i, start, fenceIndent);
       mask[i] = true;
     }
   }
