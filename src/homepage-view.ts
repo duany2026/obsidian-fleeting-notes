@@ -1,16 +1,19 @@
 import { ItemView, MarkdownView, Notice, TFile, WorkspaceLeaf, setIcon } from "obsidian";
 import { NoteManager } from "./note-manager";
-import { FleetingNotesSettings, RecentEntry } from "./types";
+import { DisplayRange, FleetingNotesSettings, RecentEntry } from "./types";
 import { errorText, I18nKey, tr } from "./i18n";
 
 export const VIEW_TYPE_HOMEPAGE = "fleeting-notes-homepage";
 export class HomepageView extends ItemView {
 	private noteManager: NoteManager;
 	private settings: FleetingNotesSettings;
+	private onSaveSettings: (() => Promise<unknown>) | null;
 	private resizeObserver: ResizeObserver | null;
 	private rendering: boolean;
 	private submitLocked: boolean;
 	private pendingRefresh: boolean;
+	private _animateNextTop: boolean;
+	private _focusSeq: number;
 	private headerDate: HTMLElement | null;
 	private todayBadge: HTMLElement | null;
 	private weekBadge: HTMLElement | null;
@@ -21,19 +24,26 @@ export class HomepageView extends ItemView {
 	private _inputErrorTimer: number | null;
 	private _autoResize: (() => void) | null;
 
-  constructor(leaf: WorkspaceLeaf, noteManager: NoteManager, settings: FleetingNotesSettings) {
+  constructor(leaf: WorkspaceLeaf, noteManager: NoteManager, settings: FleetingNotesSettings, onSaveSettings?: () => Promise<unknown>) {
     super(leaf);
     this.resizeObserver = null;
     this.rendering = false;
     this.submitLocked = false;
+    this.pendingRefresh = false;
+    this._animateNextTop = false;
+    this._focusSeq = 0;
     this.headerDate = null;
     this.todayBadge = null;
     this.weekBadge = null;
     this.monthBadge = null;
     this.listCount = null;
     this.listEl = null;
+    this._openFileTimer = null;
+    this._inputErrorTimer = null;
+    this._autoResize = null;
     this.noteManager = noteManager;
     this.settings = settings;
+    this.onSaveSettings = onSaveSettings || null;
   }
   getViewType() {
     return VIEW_TYPE_HOMEPAGE;
@@ -50,6 +60,7 @@ export class HomepageView extends ItemView {
     await this.refreshContent();
   }
   async onClose() {
+    this._focusSeq++;
     if (this._openFileTimer) {
       window.clearTimeout(this._openFileTimer);
       this._openFileTimer = null;
@@ -88,29 +99,33 @@ export class HomepageView extends ItemView {
     }
   }
   buildSkeleton() {
-    const root = this.containerEl.children[1];
+    const root = this.containerEl.children[1] as HTMLElement;
     root.empty();
     root.addClass("fn-homepage");
     this.updateNarrowClass(root);
+    // 只把紧凑顶栏（日期 + 范围胶囊）吸顶；输入卡随页面自然滚动，避免多行输入时占掉大半屏。
     const stickyTop = root.createDiv({ cls: "fn-sticky-top" });
     const topbar = stickyTop.createDiv({ cls: "fn-topbar" });
     const dateWrap = topbar.createDiv({ cls: "fn-topbar-date" });
     this.headerDate = dateWrap.createSpan({ cls: "fn-header-date" });
-    const badges = topbar.createDiv({ cls: "fn-badges" });
-    this.todayBadge = badges.createSpan({ cls: "fn-pill fn-pill-today" });
-    this.weekBadge = badges.createSpan({ cls: "fn-pill fn-pill-week" });
-    this.monthBadge = badges.createSpan({ cls: "fn-pill fn-pill-month" });
-    const composer = stickyTop.createDiv({ cls: "fn-composer" });
+    const badges = topbar.createDiv({ cls: "fn-badges", attr: { role: "group", "aria-label": tr("settings.range.name") } });
+    this.todayBadge = this.createRangePill(badges, "today", tr("view.badge.today", { n: 0 }));
+    this.weekBadge = this.createRangePill(badges, "week", tr("view.badge.week", { n: 0 }));
+    this.monthBadge = this.createRangePill(badges, "month", tr("view.badge.month", { n: 0 }));
+
+    const composer = root.createDiv({ cls: "fn-composer" });
     const textArea = composer.createEl("textarea", {
       cls: "fn-input",
-      attr: { placeholder: tr("view.placeholder"), rows: "3" }
+      attr: { placeholder: tr("view.placeholder"), rows: "2" }
     });
     const composerFoot = composer.createDiv({ cls: "fn-composer-foot" });
-    const submitBtn = composerFoot.createEl("button", { cls: "fn-submit-btn" });
+    const submitBtn = composerFoot.createEl("button", { cls: "fn-submit-btn", attr: { type: "button" } });
     submitBtn.createSpan({ text: tr("view.submit") });
     const autoResize = () => {
-      textArea.setCssProps({ height: "auto" });
-      textArea.setCssProps({ height: Math.min(textArea.scrollHeight, 150) + "px" });
+      textArea.style.removeProperty("height");
+      const h = textArea.scrollHeight;
+      textArea.toggleClass("fn-input-scrollable", h > 150);
+      textArea.setCssProps({ height: Math.min(h, 150) + "px" });
     };
     this._autoResize = autoResize;
     submitBtn.addEventListener("click", () => { void this.handleSubmit(textArea); });
@@ -118,15 +133,36 @@ export class HomepageView extends ItemView {
     textArea.addEventListener("keydown", (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
         e.preventDefault();
-        this.handleSubmit(textArea);
+        void this.handleSubmit(textArea);
       }
     });
+    autoResize();
     const listSection = root.createDiv({ cls: "fn-list-section" });
     const listHeader = listSection.createDiv({ cls: "fn-list-header" });
     listHeader.createSpan({ cls: "fn-list-label", text: tr("view.recent") });
     this.listCount = listHeader.createSpan({ cls: "fn-list-count fn-hidden" });
     this.listEl = listSection.createDiv({ cls: "fn-list" });
     return root;
+  }
+  createRangePill(container: HTMLElement, range: DisplayRange, label: string): HTMLElement {
+    const cls = range === "today" ? "fn-pill fn-pill-today" : range === "week" ? "fn-pill fn-pill-week" : "fn-pill fn-pill-month";
+    const btn = container.createEl("button", { cls, text: label, attr: { type: "button", "aria-pressed": "false" } });
+    btn.addEventListener("click", () => { void this.setDisplayRange(range); });
+    return btn;
+  }
+  async setDisplayRange(range: DisplayRange): Promise<void> {
+    if (this.settings.displayRange === range) return;
+    this.settings.displayRange = range;
+    if (this.todayBadge) this.todayBadge.setAttribute("aria-pressed", String(range === "today"));
+    if (this.weekBadge) this.weekBadge.setAttribute("aria-pressed", String(range === "week"));
+    if (this.monthBadge) this.monthBadge.setAttribute("aria-pressed", String(range === "month"));
+    // 先即时刷新列表，设置保存走后台防抖落盘，避免点击后等 300ms 才看到变化。
+    await this.refreshContent();
+    if (this.onSaveSettings) {
+      void Promise.resolve(this.onSaveSettings()).catch((e) => {
+        console.error("FleetingNotes save displayRange failed:", e);
+      });
+    }
   }
   async refreshContent() {
     if (this.rendering) {
@@ -160,9 +196,18 @@ export class HomepageView extends ItemView {
       if (this.monthBadge)
         this.monthBadge.setText(tr("view.badge.month", { n: monthCount }));
       const activeRange = this.settings.displayRange;
-      if (this.todayBadge) this.todayBadge.toggleClass("is-active", activeRange === "today");
-      if (this.weekBadge) this.weekBadge.toggleClass("is-active", activeRange === "week");
-      if (this.monthBadge) this.monthBadge.toggleClass("is-active", activeRange === "month");
+      if (this.todayBadge) {
+        this.todayBadge.toggleClass("is-active", activeRange === "today");
+        this.todayBadge.setAttribute("aria-pressed", String(activeRange === "today"));
+      }
+      if (this.weekBadge) {
+        this.weekBadge.toggleClass("is-active", activeRange === "week");
+        this.weekBadge.setAttribute("aria-pressed", String(activeRange === "week"));
+      }
+      if (this.monthBadge) {
+        this.monthBadge.toggleClass("is-active", activeRange === "month");
+        this.monthBadge.setAttribute("aria-pressed", String(activeRange === "month"));
+      }
       const filtered = entries.filter((e) => {
         switch (this.settings.displayRange) {
           case "today":
@@ -196,6 +241,7 @@ export class HomepageView extends ItemView {
       } else {
         let lastDate = "";
         let dayBody: HTMLElement | null = null;
+        let animateFirst = this._animateNextTop;
         for (const entry of filtered) {
           if (entry.date !== lastDate) {
             const day = this.listEl.createDiv({ cls: "fn-day" });
@@ -219,17 +265,19 @@ export class HomepageView extends ItemView {
             lastDate = entry.date;
           }
           if (!dayBody) continue;
-          const item = dayBody.createDiv({ cls: "fn-item" });
+          const item = dayBody.createDiv({ cls: animateFirst ? "fn-item fn-item-enter" : "fn-item" });
+          animateFirst = false;
           const contentCol = item.createDiv({ cls: "fn-item-content-col" });
           contentCol.createDiv({ cls: "fn-item-content", text: entry.content });
           const rightCol = item.createDiv({ cls: "fn-item-right-col" });
           rightCol.createSpan({ cls: "fn-item-time", text: entry.time });
-          const goBtn = rightCol.createDiv({ cls: "fn-goto-btn" });
+          const goBtn = rightCol.createEl("button", { cls: "fn-goto-btn", attr: { type: "button" } });
           setIcon(goBtn, "external-link");
           goBtn.setAttribute("aria-label", tr("view.goto"));
+          goBtn.setAttribute("title", tr("view.goto"));
           goBtn.addEventListener("click", (e) => {
             e.stopPropagation();
-            this.navigateToEntry(entry.filePath, entry.line, entry);
+            void this.navigateToEntry(entry.filePath, entry.line, entry);
           });
         }
       }
@@ -242,59 +290,44 @@ export class HomepageView extends ItemView {
         errDiv.createDiv({ cls: "fn-empty-sub", text: errorText(e, tr("view.reopen")) });
       }
     } finally {
+      this._animateNextTop = false;
       this.rendering = false;
       if (this.pendingRefresh) {
         this.pendingRefresh = false;
-        this.refresh();
+        void this.refresh();
       }
     }
   }
   async navigateToEntry(filePath: string, line: number, entry?: RecentEntry): Promise<void> {
+    const gen = ++this._focusSeq;
     const file = this.app.vault.getAbstractFileByPath(filePath);
     if (!(file instanceof TFile)) {
       new Notice(tr("notice.fileMissing"));
       return;
     }
-    const resolved = await this.resolveEntryLine(file, line, entry);
-    if (resolved < 0) {
-      new Notice(tr("notice.locateFailed"));
-    }
-    const activeView = this.app.workspace.getActiveViewOfType(MarkdownView);
-    if (activeView && activeView.file && activeView.file.path === filePath) {
-      await this.focusLineWhenReady(activeView, resolved);
-      return;
-    }
-    const leaf = this.app.workspace.getLeaf(false);
-    let cleaned = false;
-    let focused = false;
-    const tryFocus = (view) => {
-      if (focused || !view) return;
-      void this.focusLineWhenReady(view, resolved).then((ok) => {
-        if (ok) focused = true;
-      });
-    };
-    const cleanup = () => {
-      if (cleaned) return;
-      cleaned = true;
-      if (ref) this.app.workspace.offref(ref);
-      if (timeout) window.clearTimeout(timeout);
-    };
-    const ref = this.app.workspace.on("file-open", (opened) => {
-      if (opened && opened.path !== filePath)
-        return;
-      cleanup();
-      tryFocus(this.app.workspace.getActiveViewOfType(MarkdownView));
-    });
-    this.registerEvent(ref);
-    const timeout = window.setTimeout(cleanup, 5e3);
-    this._openFileTimer = timeout;
     try {
-      await leaf.openFile(file);
+      const resolved = await this.resolveEntryLine(file, line, entry);
+      if (gen !== this._focusSeq) return;
+      if (resolved < 0) {
+        new Notice(tr("notice.locateFailed"));
+      }
+      // 优先复用已经打开该文件的页签，避免重复打开同一归档文件。
+      const markdownLeaves: WorkspaceLeaf[] = this.app.workspace.getLeavesOfType("markdown");
+      let leaf = markdownLeaves.find((l) => l.view instanceof MarkdownView && l.view.file?.path === filePath);
+      if (!leaf) {
+        leaf = this.app.workspace.getLeaf(false);
+        await leaf.openFile(file);
+      }
+      await this.app.workspace.revealLeaf(leaf);
+      if (gen !== this._focusSeq || resolved < 0) return;
+      const view = leaf.view;
+      if (view instanceof MarkdownView) {
+        await this.focusLineWhenReady(view, resolved, filePath, gen);
+      }
     } catch (e) {
-      cleanup();
-      throw e;
+      console.error("FleetingNotes navigateToEntry failed:", e);
+      new Notice(tr("notice.openCurrentFailed", { msg: errorText(e) }));
     }
-    tryFocus(this.app.workspace.getActiveViewOfType(MarkdownView));
   }
   async resolveEntryLine(file: TFile, line: number, entry?: RecentEntry): Promise<number> {
     const entries: RecentEntry[] = [];
@@ -305,11 +338,30 @@ export class HomepageView extends ItemView {
       item.content === entry.content && item.occurrence === (entry.occurrence ?? 1));
     return match ? match.line : -1;
   }
-  async focusLineWhenReady(view, line) {
+  async focusLineWhenReady(view: MarkdownView, line: number, filePath?: string, gen?: number): Promise<boolean> {
+    let switchedMode = false;
     for (let tries = 0; tries < 20; tries++) {
+      if (gen !== undefined && gen !== this._focusSeq) return false;
       if (view && view.containerEl && !view.containerEl.isConnected) return false;
+      if (filePath && view.file && view.file.path !== filePath) return false;
+      if (line < 0) return false;
       const editor = view && view.editor;
-      if (editor && line >= 0 && editor.lineCount() > line) {
+      if (editor && (!filePath || (view.file && view.file.path === filePath)) && editor.lineCount() > line) {
+        // 阅读模式下隐藏源码编辑器的光标/滚动，用户看不到定位效果，切到编辑视图再定位。
+        if (!switchedMode && typeof view.getMode === "function" && view.getMode() === "preview" && view.leaf) {
+          switchedMode = true;
+          try {
+            const vs = view.leaf.getViewState();
+            await view.leaf.setViewState({
+              ...vs,
+              state: Object.assign({}, vs.state || {}, { mode: "source" })
+            });
+          } catch (e) {
+            console.error("FleetingNotes switch mode failed:", e);
+          }
+          await new Promise((resolve) => window.setTimeout(resolve, 100));
+          continue;
+        }
         editor.setCursor({ line, ch: 0 });
         editor.scrollIntoView(
           { from: { line, ch: 0 }, to: { line: line + 1, ch: 0 } },
@@ -317,7 +369,6 @@ export class HomepageView extends ItemView {
         );
         return true;
       }
-      if (line < 0) return false;
       await new Promise((resolve) => window.setTimeout(resolve, 100));
     }
     return false;
@@ -350,6 +401,7 @@ export class HomepageView extends ItemView {
     }
     if (saved) {
       try {
+        this._animateNextTop = true;
         await this.refreshContent();
       } catch (e) {
         console.error("FleetingNotes refresh after submit failed:", e);

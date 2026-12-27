@@ -1,4 +1,5 @@
 import { Notice, Plugin, TFile } from "obsidian";
+import type { WorkspaceLeaf } from "obsidian";
 import { DEFAULT_SETTINGS, FleetingNotesSettings } from "./types";
 import { NoteManager } from "./note-manager";
 import { errorText, initLanguage, tr } from "./i18n";
@@ -21,37 +22,35 @@ export default class FleetingNotesPlugin extends Plugin {
     });
     this.registerView(
       VIEW_TYPE_HOMEPAGE,
-      (leaf) => new HomepageView(leaf, this.noteManager, this.settings)
+      (leaf) => new HomepageView(leaf, this.noteManager, this.settings, () => this.saveSettings())
     );
-    this.addRibbonIcon("zap", tr("plugin.name"), () => this.activateHomepage());
+    this.addRibbonIcon("zap", tr("plugin.name"), () => { void this.activateHomepage(); });
     this.addCommand({
       id: "fleeting-notes-open-homepage",
       name: tr("cmd.openHomepage"),
-      callback: () => this.activateHomepage()
+      callback: () => { void this.activateHomepage(); }
     });
     this.addCommand({
       id: "fleeting-notes-open-current",
       name: tr("cmd.openCurrent"),
-      callback: () => this.openCurrentFile()
+      callback: () => { void this.openCurrentFile(); }
     });
     this.registerEvent(
       this.app.workspace.on("active-leaf-change", (leaf) => {
         if (leaf && leaf.view instanceof HomepageView) {
-          leaf.view.refresh();
+          void leaf.view.refresh();
         }
       })
     );
     this.registerEvent(
       this.app.vault.on("modify", (file) => {
-        if (file instanceof TFile && this.noteManager.lastWritePath === file.path) {
-          this.noteManager.lastWritePath = null;
-          return;
-        }
+        if (file instanceof TFile && this.noteManager.consumeSelfWrite(file.path)) return;
         if (this.isRelevantArchiveFile(file)) this.scheduleRefresh(300);
       })
     );
     this.registerEvent(
       this.app.vault.on("create", (file) => {
+        if (file instanceof TFile && this.noteManager.consumeSelfWrite(file.path)) return;
         if (this.isRelevantArchiveFile(file, true)) this.scheduleRefresh(200);
       })
     );
@@ -74,7 +73,7 @@ export default class FleetingNotesPlugin extends Plugin {
     }, 60 * 1000));
     this.addSettingTab(new FleetingSettingTab(this.app, this));
   }
-  scheduleRefresh(delay) {
+  scheduleRefresh(delay: number) {
     if (this._refreshTimer) {
       window.clearTimeout(this._refreshTimer);
     }
@@ -82,7 +81,7 @@ export default class FleetingNotesPlugin extends Plugin {
       this._refreshTimer = null;
       for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_HOMEPAGE)) {
         if (leaf.view instanceof HomepageView) {
-          leaf.view.refresh();
+          void leaf.view.refresh();
         }
       }
     }, delay);
@@ -128,19 +127,42 @@ export default class FleetingNotesPlugin extends Plugin {
       });
     }
   }
-  sanitizeFolder(raw) {
+  isInvalidFolder(raw: unknown): boolean {
+    const parts = String(raw || "").trim().replace(/\\/g, "/").split("/").filter(Boolean);
+    if (parts.some((seg) => seg === "..")) return true;
+    const cleaned = parts.filter((seg) => seg !== ".").join("/").toLowerCase();
+    const cfg = String((this.app && this.app.vault && this.app.vault.configDir) || "")
+      .replace(/^\/+|\/+$/g, "").toLowerCase();
+    return !!cfg && (cleaned === cfg || cleaned.startsWith(cfg + "/"));
+  }
+  sanitizeFolder(raw: unknown, notify = true): string {
     if (!raw) return "";
-    let v = String(raw).trim().replace(/\\/g, "/").replace(/\/+/g, "/").replace(/\/+$/, "");
-    if (v.includes("/../") || v === ".." || v.startsWith("../") || v.endsWith("/..")) {
-      new Notice(tr("notice.folderDotDot"));
+    if (this.isInvalidFolder(raw)) {
+      if (notify) {
+        const parts = String(raw).replace(/\\/g, "/").split("/");
+        const dir = String((this.app && this.app.vault && this.app.vault.configDir) || "");
+        new Notice(parts.includes("..") ? tr("notice.folderDotDot") : tr("notice.folderReserved", { dir }));
+      }
       return "";
     }
-    return v;
+    return String(raw).trim().replace(/\\/g, "/").split("/")
+      .filter((seg) => seg !== "" && seg !== ".")
+      .join("/");
   }
   async loadSettings() {
-    this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+    const data = (await this.loadData()) || {};
+    this.settings = Object.assign({}, DEFAULT_SETTINGS, data);
     if (this.settings.storageFolder) {
-      this.settings.storageFolder = this.sanitizeFolder(this.settings.storageFolder);
+      this.settings.storageFolder = this.isInvalidFolder(this.settings.storageFolder)
+        ? ""
+        : this.sanitizeFolder(this.settings.storageFolder, false);
+    }
+    if (!["month", "week", "year"].includes(this.settings.filePeriod)) this.settings.filePeriod = DEFAULT_SETTINGS.filePeriod;
+    if (!["month", "week", "today"].includes(this.settings.displayRange)) this.settings.displayRange = DEFAULT_SETTINGS.displayRange;
+    if (!Array.isArray(this.settings.acceptedFallbackNames)) {
+      this.settings.acceptedFallbackNames = [];
+    } else {
+      this.settings.acceptedFallbackNames = this.settings.acceptedFallbackNames.filter((n) => typeof n === "string");
     }
   }
   async saveSettings() {
@@ -170,22 +192,25 @@ export default class FleetingNotesPlugin extends Plugin {
   }
   async activateHomepage() {
     const leaves = this.app.workspace.getLeavesOfType(VIEW_TYPE_HOMEPAGE);
-    let leaf;
+    let leaf: WorkspaceLeaf;
     if (leaves.length > 0) {
       leaf = leaves[0];
     } else {
       leaf = this.app.workspace.getLeaf(false);
       await leaf.setViewState({ type: VIEW_TYPE_HOMEPAGE, active: true });
     }
-    this.app.workspace.revealLeaf(leaf);
+    // revealLeaf 需 await：延迟加载的视图在揭示完成后才保证完全初始化。
+    await this.app.workspace.revealLeaf(leaf);
     if (leaf.view instanceof HomepageView) {
-      leaf.view.refresh();
+      await leaf.view.refresh();
     }
   }
   async openCurrentFile() {
     try {
       const file = await this.noteManager.ensureCurrentFile();
-      await this.app.workspace.getLeaf(false).openFile(file);
+      const leaf = this.app.workspace.getLeaf(false);
+      await leaf.openFile(file);
+      await this.app.workspace.revealLeaf(leaf);
     } catch (e) {
       console.error("FleetingNotes openCurrentFile failed:", e);
       new Notice(tr("notice.openCurrentFailed", { msg: errorText(e) }));

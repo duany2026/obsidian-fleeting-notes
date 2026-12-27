@@ -70,11 +70,13 @@ jobs:
           # 语法错会直接让插件加载失败；构建产物在上一步已生成
           node --check main.js
 
-      - name: 校验围栏识别与归档写入
+      - name: 校验围栏识别、归档写入与核心交互回归
         run: |
           set -euo pipefail
           # 防「新闪念被写进代码块」与「写出重复日期分区」两类写入侧问题回归
           node scripts/check-fences.mjs
+          # 解析/排序/属性区/冲突副本/自写回声/目录净化/主页结构与定位跳转回归
+          node scripts/check-regressions.mjs
 
       - name: 生成资产证明（官方上架流程要求的可验证构建来源）
         uses: actions/attest@v4

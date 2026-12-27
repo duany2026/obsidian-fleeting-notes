@@ -40,28 +40,29 @@
 	color: var(--text-normal);
 }
 .fn-homepage > .fn-sticky-top,
+.fn-homepage > .fn-composer,
 .fn-homepage > .fn-list-section {
 	max-width: 780px;
 	margin-left: auto;
 	margin-right: auto;
 }
 
-/* ------------------------------ 吸顶上半区 ------------------------------ */
+/* ------------------------------ 吸顶顶栏 ------------------------------ */
 .fn-sticky-top {
 	position: sticky;
 	top: 0;
 	z-index: 10;
 	background: var(--background-primary);
-	padding: 18px 0 12px;
+	padding: 10px 0 8px;
 }
 .fn-sticky-top::before {
 	content: "";
 	display: block;
 	position: absolute;
-	top: -100px;
+	top: -60px;
 	left: 0;
 	right: 0;
-	height: 100px;
+	height: 60px;
 	background: var(--background-primary);
 	pointer-events: none;
 }
@@ -69,10 +70,10 @@
 	content: "";
 	display: block;
 	position: absolute;
-	bottom: -12px;
+	bottom: -10px;
 	left: 0;
 	right: 0;
-	height: 12px;
+	height: 10px;
 	background: linear-gradient(to bottom, var(--background-primary), transparent);
 	pointer-events: none;
 }
@@ -84,7 +85,7 @@
 	justify-content: space-between;
 	gap: 10px;
 	flex-wrap: wrap;
-	padding: 2px 2px 14px;
+	padding: 2px 2px;
 }
 .fn-topbar-date {
 	display: flex;
@@ -109,7 +110,7 @@
 	white-space: nowrap;
 }
 
-/* 今日 / 本周 / 本月：三段胶囊（当前显示范围高亮，纯展示） */
+/* 今日 / 本周 / 本月：三段胶囊（可点击切换显示范围，当前范围高亮） */
 .fn-badges {
 	display: inline-flex;
 	align-items: center;
@@ -120,17 +121,34 @@
 	border: 1px solid var(--background-modifier-border);
 }
 .fn-pill {
+	margin: 0;
+	height: auto;
+	min-height: 0;
 	padding: 3px 10px;
+	border: 0;
 	border-radius: 999px;
+	box-shadow: none;
+	background: transparent;
+	font-family: inherit;
 	font-size: 12px;
 	font-weight: 600;
 	line-height: 1.5;
 	color: var(--text-muted);
 	white-space: nowrap;
+	cursor: pointer;
 	font-variant-numeric: tabular-nums;
 	transition: background-color 0.2s ease, color 0.2s ease;
 }
-.fn-pill.is-active {
+.fn-pill:hover {
+	background: var(--background-modifier-hover);
+	color: var(--text-normal);
+}
+.fn-pill:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 2px;
+}
+.fn-pill.is-active,
+.fn-pill.is-active:hover {
 	background: var(--interactive-accent);
 	color: var(--text-on-accent);
 }
@@ -146,6 +164,7 @@
 	flex-direction: column;
 	gap: 6px;
 	box-sizing: border-box;
+	margin-top: 14px;
 	padding: 12px 14px 10px;
 	border-radius: var(--fn-radius-lg);
 	background: var(--background-primary);
@@ -188,8 +207,13 @@
 	background: transparent;
 	color: var(--text-normal);
 	font-family: inherit;
+	overflow-y: hidden;
 	-webkit-tap-highlight-color: transparent;
 	-webkit-appearance: none;
+}
+.fn-input.fn-input-scrollable {
+	overflow-y: auto;
+	scrollbar-width: thin;
 }
 .fn-input:focus {
 	outline: none;
@@ -227,6 +251,10 @@
 }
 .fn-submit-btn:hover {
 	filter: brightness(1.06);
+}
+.fn-submit-btn:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 2px;
 }
 .fn-submit-btn:active {
 	transform: scale(0.96);
@@ -388,12 +416,21 @@
 	justify-content: center;
 	width: 24px;
 	height: 24px;
+	margin: 0;
+	padding: 0;
+	border: 0;
 	border-radius: 50%;
+	box-shadow: none;
 	background: var(--background-primary);
 	color: var(--text-muted);
 	cursor: pointer;
 	opacity: 0.55;
 	transition: background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease, transform 0.1s ease;
+}
+.fn-goto-btn:focus-visible {
+	opacity: 1;
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 1px;
 }
 .fn-item:hover .fn-goto-btn {
 	opacity: 1;
@@ -408,9 +445,9 @@
 	height: 13px;
 }
 
-/* 新记录入场（只动最新一条，尊重减少动态效果偏好） */
+/* 新记录入场（仅新提交的记录带 fn-item-enter 时播放，普通刷新不闪动） */
 @media (prefers-reduced-motion: no-preference) {
-	.fn-day:first-child .fn-item:first-child {
+	.fn-item-enter {
 		animation: fn-rise 0.28s ease-out;
 	}
 }

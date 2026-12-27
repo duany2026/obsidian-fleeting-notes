@@ -1,13 +1,14 @@
 {
   "name": "obsidian-fleeting-notes",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "private": true,
   "description": "快速记录闪念笔记的 Obsidian 插件",
   "main": "main.js",
   "scripts": {
     "dev": "node esbuild.config.mjs --watch",
     "build": "tsc --noEmit --skipLibCheck && node esbuild.config.mjs",
-    "typecheck": "tsc --noEmit --skipLibCheck"
+    "typecheck": "tsc --noEmit --skipLibCheck",
+    "test": "node scripts/check-fences.mjs && node scripts/check-regressions.mjs"
   },
   "keywords": [
     "obsidian",

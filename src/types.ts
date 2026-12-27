@@ -15,6 +15,7 @@ export interface RecentEntry {
 	filePath: string;
 	line: number;
 	occurrence?: number;
+	seq?: number;
 }
 
 export const DEFAULT_SETTINGS: FleetingNotesSettings = {

@@ -3,16 +3,30 @@ import { FleetingNotesSettings, RecentEntry } from "./types";
 import { errorText, tr } from "./i18n";
 
 function dayHeader(line: string): string | null {
-  const match = line.match(/^## (\d{4})-(\d{1,2})-(\d{1,2})(?=\s|$)/);
+  const match = line.match(/^ {0,3}##[ \t]+(\d{4})-(\d{1,2})-(\d{1,2})(?=\s|$)/);
   return match ? `${match[1]}-${match[2].padStart(2, "0")}-${match[3].padStart(2, "0")}` : null;
 }
 
-// 与 Obsidian 的判定一致：首行恰好是 --- 才算属性区开始，结束于下一行行首的 ---。
+// 非日期的 H1/H2 标题是日期分区的边界（H3 及更深标题仍留在当天分区内）。
+const HEADING_BOUNDARY = /^ {0,3}#{1,2}(?=[ \t]|\r?$)/;
+// 时间条目行允许小时不补零（如 9:05），避免与补零日期一致支持手工编辑。
+const TIME_ITEM = /^- (\d{1,2}):(\d{2})(?=[ \t]|\r?$)/;
+const FM_OPENER = /^\uFEFF?---[ \t]*\r?$/;
+
+function isFrontmatterOpener(line: string): boolean {
+  return FM_OPENER.test(line || "");
+}
+
+function isSyncConflictCopy(name: string): boolean {
+  return /\s\d+\.md$/i.test(name) || /\s*\(\d+\)\.md$/i.test(name) || /\.sync-conflict-/i.test(name);
+}
+
+// 与 Obsidian 的判定一致：首行恰好是 --- 才算属性区开始，结束于下一行行首的 ---（排除 ---- 等分隔线）。
 // Obsidian 不校验 YAML 内容是否合法（无效属性同样整块隐藏），... 也不是结束标记。
 function frontmatterEnd(lines: string[]) {
-  if (!/^\uFEFF?---\r?$/.test(lines[0] || "")) return -1;
+  if (!isFrontmatterOpener(lines[0])) return -1;
   for (let i = 1; i < lines.length; i++) {
-    if (/^---/.test(lines[i])) return i;
+    if (/^---[ \t]*\r?$/.test(lines[i])) return i;
   }
   return -1;
 }
@@ -34,7 +48,12 @@ function fenceInListItem(lines: string[], openIdx: number, start: number, fenceI
 }
 
 function fenceMask(lines: string[]) {
-  const start = frontmatterEnd(lines) + 1;
+  const fmEnd = frontmatterEnd(lines);
+  if (fmEnd === -1 && isFrontmatterOpener(lines[0])) {
+    // 未闭合属性区整体视为属性区，防止 YAML 内的示例标题/时间行被当成闪念。
+    return { mask: new Array(lines.length).fill(true), openLine: -1, marker: "" };
+  }
+  const start = fmEnd + 1;
   const mask = new Array(lines.length).fill(false);
   mask.fill(true, 0, start);
   let openLine = -1;
@@ -75,10 +94,15 @@ function fenceMask(lines: string[]) {
   return { mask, openLine, marker };
 }
 
-function applyFleetingAppend(existing, todayStr, entry) {
+function applyFleetingAppend(existing: string, todayStr: string, entry: string): string {
   const eol = existing.includes("\r\n") ? "\r\n" : "\n";
   const entryEol = eol === "\n" ? entry : entry.split("\n").join(eol);
   const lines = existing.split("\n");
+  if (frontmatterEnd(lines) === -1 && isFrontmatterOpener(lines[0])) {
+    // 属性区未闭合时先补齐闭栏再写正文，否则新闪念会落进 YAML 里被属性面板隐藏。
+    const trimmed = existing.replace(/(?:\r?\n)+$/, "");
+    return trimmed + eol + "---" + eol + eol + `## ${todayStr}` + eol + eol + entryEol + eol;
+  }
   const { mask, openLine, marker } = fenceMask(lines);
   let headerIdx = -1;
   for (let i = 0; i < lines.length; i++) {
@@ -90,7 +114,7 @@ function applyFleetingAppend(existing, todayStr, entry) {
   let insertIdx = openLine < 0 ? lines.length : openLine;
   if (headerIdx !== -1) {
     for (let j = headerIdx + 1; j < insertIdx; j++) {
-      if (!mask[j] && /^#{1,2} /.test(lines[j])) {
+      if (!mask[j] && HEADING_BOUNDARY.test(lines[j])) {
         insertIdx = j;
         break;
       }
@@ -106,7 +130,8 @@ function applyFleetingAppend(existing, todayStr, entry) {
   const before = lines.slice(0, insertIdx).join("\n").replace(/(?:\r?\n)*\r?$/, "");
   const rest = lines.slice(insertIdx).join("\n");
   const header = headerIdx < 0 ? (before ? eol : "") + `## ${todayStr}` + eol + eol : "";
-  return (before ? before + eol : "") + header + entryEol + eol + rest;
+  const separatorBeforeRest = rest ? eol : "";
+  return (before ? before + eol : "") + header + entryEol + eol + separatorBeforeRest + rest;
 }
 
 export class NoteManager {
@@ -117,7 +142,8 @@ export class NoteManager {
 	private currentFilePathCacheKey: string | null;
 	private writeQueue: Promise<void>;
 	private _acceptedFallbackNames: Set<string>;
-	lastWritePath: string | null;
+	private _selfWriteExpiries: Map<string, number>;
+	private static readonly SELF_WRITE_TTL_MS = 2000;
 
   constructor(app: App, settings: FleetingNotesSettings, persistSettings?: () => void) {
     this.app = app;
@@ -127,6 +153,24 @@ export class NoteManager {
     this.currentFilePathCache = null;
     this.currentFilePathCacheKey = null;
     this.writeQueue = Promise.resolve();
+    this._selfWriteExpiries = new Map();
+  }
+  // 自写回声登记带有效期：不依赖同步返回时序，异步到达的 modify/create 回声也能被消费一次；
+  // 未被消费的标记到期自动失效，后续外部手工编辑不会被误吞。
+  _markSelfWrite(path: string, nowMs = Date.now()) {
+    for (const [p, exp] of this._selfWriteExpiries) {
+      if (exp <= nowMs) this._selfWriteExpiries.delete(p);
+    }
+    this._selfWriteExpiries.set(path, nowMs + NoteManager.SELF_WRITE_TTL_MS);
+  }
+  _clearSelfWrite(path: string) {
+    this._selfWriteExpiries.delete(path);
+  }
+  consumeSelfWrite(path: string, nowMs = Date.now()): boolean {
+    const exp = this._selfWriteExpiries.get(path);
+    if (exp === undefined) return false;
+    this._selfWriteExpiries.delete(path);
+    return exp > nowMs;
   }
   enqueueWrite(task) {
     const run = this.writeQueue.then(task, task);
@@ -194,7 +238,7 @@ export class NoteManager {
     const lines = content.split("\n");
     const { mask } = fenceMask(lines);
     const body = lines.filter((_, i) => !mask[i]).join("\n");
-    return /^## \d{4}-\d{1,2}-\d{1,2}(?:\s|$)/m.test(body) && /^- \d{2}:\d{2}\r?\n\t/m.test(body);
+    return /^ {0,3}##[ \t]+\d{4}-\d{1,2}-\d{1,2}(?:\s|$)/m.test(body) && /^- \d{1,2}:\d{2}\r?\n(?:\t| {2})/m.test(body);
   }
   async getCurrentFilePath(currentId = this.getCurrentPeriodId()) {
     const cacheKey = `${this.settings.filePeriod}|${this.settings.storageFolder}|${currentId}`;
@@ -217,8 +261,8 @@ export class NoteManager {
           result = f.path;
           break;
         }
-        // 同步冲突副本只用于读取。
-        if (/\s\d+\.md$/i.test(f.name)) continue;
+        // 同步冲突副本只用于读取合并，绝不作为写入目标。
+        if (isSyncConflictCopy(f.name)) continue;
         if (!fallback && await this.looksLikeArchive(f)) {
           fallback = f.path;
         }
@@ -282,21 +326,22 @@ export class NoteManager {
     const indented = content.split(/\r?\n/).map(line => "\t" + line).join("\n");
     const entry = `- ${this.getTimeStr(now)}\n${indented}`;
     const append = (existing: string) => applyFleetingAppend(existing, todayStr, entry);
+    this._markSelfWrite(normalizePath(filePath));
     let ensured;
     try {
       ensured = await this.ensureFileExists(filePath, append(""));
     } catch (e) {
+      this._clearSelfWrite(normalizePath(filePath));
       throw new Error(tr("error.openFile", { path: String(filePath), msg: errorText(e) }));
     }
     const { file, created } = ensured;
+    this._markSelfWrite(file.path);
     if (!created) {
-      this.lastWritePath = file.path;
       try {
         await this.app.vault.process(file, append);
       } catch (e) {
+        this._clearSelfWrite(file.path);
         throw new Error(tr("error.writeFile", { path: String(file.path), msg: errorText(e) }));
-      } finally {
-        this.lastWritePath = null;
       }
     }
     const defaultName = `${period}.md`;
@@ -315,7 +360,11 @@ export class NoteManager {
     }
     entries.sort((a, b) => {
       const c = b.date.localeCompare(a.date);
-      return c !== 0 ? c : b.time.localeCompare(a.time);
+      if (c !== 0) return c;
+      const t = b.time.localeCompare(a.time);
+      if (t !== 0) return t;
+      // 同一分钟多条闪念按文件内先后倒序（后写的排在上面），与其他条目「最新在前」一致。
+      return (b.seq ?? 0) - (a.seq ?? 0);
     });
     // 文件内用出现序号区分重复记录，跨文件合并时按相同序号去重。
     const seen = /* @__PURE__ */ new Set();
@@ -400,26 +449,28 @@ export class NoteManager {
         currentDate = header;
         continue;
       }
-      if (/^#{1,2} /.test(lines[i])) {
+      if (HEADING_BOUNDARY.test(lines[i])) {
         currentDate = "";
         continue;
       }
-      const timeMatch = lines[i].match(/^- (\d{2}:\d{2})/);
+      const timeMatch = lines[i].match(TIME_ITEM);
       if (timeMatch && currentDate) {
-        const time = timeMatch[1];
+        const time = `${timeMatch[1].padStart(2, "0")}:${timeMatch[2]}`;
         const startLine = i;
-        let textLines = [];
+        const textLines: string[] = [];
         let j = i + 1;
         while (j < lines.length) {
+          if (mask[j]) break;
           const next = lines[j];
-          if (/^- \d{2}:\d{2}/.test(next) || /^## /.test(next))
+          if (TIME_ITEM.test(next) || dayHeader(next) || HEADING_BOUNDARY.test(next))
             break;
-          if (next.startsWith("	")) {
-            textLines.push(next.replace(/^\t/, "").replace(/\r$/, ""));
-          } else if (next.trim() === "") {
+          if (next.trim() === "") {
             textLines.push("");
           } else {
-            break;
+            // 正文支持 Tab 或空格缩进（手工编辑、编辑器 Tab 转空格时不会丢内容），至少 2 空格缩进防误吞正文。
+            const bodyMatch = next.match(/^(?:\t| {2})(.*)/);
+            if (!bodyMatch) break;
+            textLines.push(bodyMatch[1].replace(/\r$/, ""));
           }
           j++;
         }
@@ -434,7 +485,8 @@ export class NoteManager {
             content: text,
             filePath: file.path,
             line: startLine,
-            occurrence
+            occurrence,
+            seq: entries.length
           });
         }
       }
