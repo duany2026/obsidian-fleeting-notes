@@ -31,6 +31,31 @@
 }
 
 /* --------------------------------- 画布 --------------------------------- */
+.fn-tools,.fn-row-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.fn-tools input,.fn-tools select{min-width:0;max-width:100%}
+.fn-tools input[type=search]{flex:1 1 115px;height:34px}
+.fn-homepage .fn-tools button:not(.fn-submit-btn),.fn-homepage .fn-row-actions button{background:transparent;box-shadow:none;border:0;color:var(--text-muted);padding:5px 8px;min-height:32px}
+.fn-homepage .fn-tools button[aria-pressed=true],.fn-homepage .fn-tools button:hover,.fn-homepage .fn-row-actions button:hover{color:var(--text-accent);background:var(--background-modifier-hover)}
+.fn-homepage .fn-row-actions button:last-child:hover{color:var(--text-error)}
+.fn-tools svg,.fn-row-actions svg{width:16px;height:16px}
+.fn-row-actions{margin-top:4px;gap:0}
+.fn-homepage .fn-composer-foot input{margin-right:auto;flex:1 1 115px;max-width:148px}
+.fn-explore,.fn-result,.fn-filters{margin:10px auto;max-width:780px;width:100%}
+.fn-explore summary,.fn-result{font-size:var(--font-ui-small);color:var(--text-muted);overflow-wrap:anywhere}
+.fn-explore summary{cursor:pointer;padding:5px 0}
+.fn-result:empty{display:none}
+.fn-heat{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-template-rows:repeat(7,16px);grid-auto-flow:column;gap:4px;margin:12px 0}
+.fn-homepage .fn-heat button{padding:0;border:0;height:auto;min-height:0;box-shadow:none;background:var(--background-modifier-border);border-radius:3px}
+.fn-homepage .fn-heat button:not([data-level='0']){background:var(--interactive-accent)}
+.fn-heat button[data-level='1']{opacity:.45}.fn-heat button[data-level='2']{opacity:.75}.fn-heat button:hover{outline:1px solid var(--text-normal)}
+.fn-preview{white-space:pre-wrap;overflow-wrap:anywhere;max-height:40vh;overflow:auto;background:var(--background-secondary);border-radius:8px;padding:12px}
+textarea.fn-draft{display:block;width:100%;height:35vh;resize:vertical;margin:12px 0}
+.fn-homepage .fn-item-content.markdown-rendered{white-space:normal;overflow-wrap:anywhere;overflow:auto;max-width:100%}
+.fn-item-content.markdown-rendered p{margin:0 0 .5em;white-space:pre-wrap}
+.fn-item-content.markdown-rendered img{max-width:100%;height:auto;max-height:440px;object-fit:contain}
+.fn-homepage .fn-item-content-col{min-width:0}
+.fn-homepage .fn-item-content input[type=checkbox]{pointer-events:none}
+.is-mobile .fn-homepage .fn-row-actions button,.is-mobile .fn-homepage .fn-tools button{min-height:38px;min-width:38px}
 .fn-homepage {
 	--fn-radius-lg: 18px;
 	--fn-radius-md: 14px;

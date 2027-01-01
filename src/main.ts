@@ -1,14 +1,23 @@
 import { Notice, Plugin, TFile } from "obsidian";
 import type { WorkspaceLeaf } from "obsidian";
 import { DEFAULT_SETTINGS, FleetingNotesSettings } from "./types";
-import { NoteManager } from "./note-manager";
+import { Journal, target } from './journal';
 import { errorText, initLanguage, tr } from "./i18n";
 import { HomepageView, VIEW_TYPE_HOMEPAGE } from "./homepage-view";
 import { FleetingSettingTab } from "./settings";
 
 export default class FleetingNotesPlugin extends Plugin {
 	settings: FleetingNotesSettings = DEFAULT_SETTINGS;
-	noteManager!: NoteManager;
+	noteManager!: Journal;
+  private saves = Promise.resolve();
+  private invalidStorage=false;
+  async commit(config:FleetingNotesSettings){
+    target(config,new Date(),this.app.vault.configDir);
+    const m=this.noteManager;
+    if(m.busy&&!this.invalidStorage)throw Error('Busy');
+    m.busy=true;
+    try {await this.saves; await this.saveData(config); Object.assign(this.settings,config); this.invalidStorage=false;m.clear();this.scheduleRefresh(0)}finally{m.busy=this.invalidStorage}
+  }
 	private _refreshTimer: number | null;
 	private _saveTimer: number | null;
 	private _saveResolvers: Array<(value?: unknown) => void>;
@@ -17,9 +26,9 @@ export default class FleetingNotesPlugin extends Plugin {
   async onload() {
     initLanguage();
     await this.loadSettings();
-    this.noteManager = new NoteManager(this.app, this.settings, () => {
-      void this.saveSettings();
-    });
+    this.noteManager = new Journal(this.app, this.settings);
+    this.noteManager.busy=this.invalidStorage;
+    if(this.invalidStorage)new Notice(tr('notice.saveSettingsFailed'));
     this.registerView(
       VIEW_TYPE_HOMEPAGE,
       (leaf) => new HomepageView(leaf, this.noteManager, this.settings, () => this.saveSettings())
@@ -90,14 +99,9 @@ export default class FleetingNotesPlugin extends Plugin {
     if (!(file instanceof TFile)) return false;
     const folder = this.settings.storageFolder;
     if (folder && !file.path.startsWith(folder + "/")) return false;
-    const capturedId = this.noteManager.matchArchiveName(file.name);
-    if (!capturedId) return false;
-    if (invalidateCache) {
-      this.noteManager.invalidateFilePathCache();
-    }
-    const relevant = new Set(this.noteManager.getRecentPeriodIds(new Date(), this.settings.filePeriod));
-    relevant.add(this.noteManager.getCurrentPeriodId());
-    return relevant.has(capturedId);
+    if(file.extension!=='md')return false;
+    this.noteManager.clear(file.path);
+    return true;
   }
   handleFileRename(file, oldPath) {
     const folder = this.settings.storageFolder;
@@ -109,7 +113,7 @@ export default class FleetingNotesPlugin extends Plugin {
       return false;
     };
     if (!affected(file == null ? void 0 : file.path) && !affected(oldPath)) return;
-    this.noteManager.invalidateFilePathCache();
+    this.noteManager.clear();
     this.scheduleRefresh(200);
   }
   onunload() {
@@ -117,15 +121,7 @@ export default class FleetingNotesPlugin extends Plugin {
       window.clearTimeout(this._refreshTimer);
       this._refreshTimer = null;
     }
-    if (this._saveTimer) {
-      window.clearTimeout(this._saveTimer);
-      this._saveTimer = null;
-      const resolvers = this._saveResolvers || [];
-      this._saveResolvers = [];
-      void this.saveData(this.settings).catch((e) => console.error("FleetingNotes saveData on unload failed:", e)).finally(() => {
-        for (const r of resolvers) r();
-      });
-    }
+    if(this.noteManager)this.noteManager.closed=true;
   }
   isInvalidFolder(raw: unknown): boolean {
     const parts = String(raw || "").trim().replace(/\\/g, "/").split("/").filter(Boolean);
@@ -152,13 +148,11 @@ export default class FleetingNotesPlugin extends Plugin {
   async loadSettings() {
     const data = (await this.loadData()) || {};
     this.settings = Object.assign({}, DEFAULT_SETTINGS, data);
-    if (this.settings.storageFolder) {
-      this.settings.storageFolder = this.isInvalidFolder(this.settings.storageFolder)
-        ? ""
-        : this.sanitizeFolder(this.settings.storageFolder, false);
-    }
-    if (!["month", "week", "year"].includes(this.settings.filePeriod)) this.settings.filePeriod = DEFAULT_SETTINGS.filePeriod;
-    if (!["month", "week", "today"].includes(this.settings.displayRange)) this.settings.displayRange = DEFAULT_SETTINGS.displayRange;
+    if(!data.displayRange)this.settings.displayRange='all';
+    if(!data.layout)this.settings.layout=data.filePeriod?'tab':'spaces';
+    if(!Array.isArray(this.settings.history))this.settings.history=[];
+    try{target(this.settings,new Date(),this.app.vault.configDir)}catch{this.invalidStorage=true}
+    if (!["month", "week", "today", "all"].includes(this.settings.displayRange)) this.settings.displayRange = DEFAULT_SETTINGS.displayRange;
     if (!Array.isArray(this.settings.acceptedFallbackNames)) {
       this.settings.acceptedFallbackNames = [];
     } else {
@@ -166,29 +160,10 @@ export default class FleetingNotesPlugin extends Plugin {
     }
   }
   async saveSettings() {
-    this.noteManager.updateSettings(this.settings);
-    this.scheduleRefresh(0);
-    if (this._saveTimer) {
-      window.clearTimeout(this._saveTimer);
-    }
-    this._saveResolvers = this._saveResolvers || [];
-    return new Promise((resolve) => {
-      this._saveResolvers.push(resolve);
-      this._saveTimer = window.setTimeout(() => {
-        this._saveTimer = null;
-        const resolvers = this._saveResolvers;
-        this._saveResolvers = [];
-        void (async () => {
-          try {
-            await this.saveData(this.settings);
-          } catch (e) {
-            console.error("FleetingNotes saveData failed:", e);
-            new Notice(tr("notice.saveSettingsFailed"));
-          }
-          for (const r of resolvers) r();
-        })();
-      }, 300);
-    });
+    if(this.noteManager.busy)return;
+    const next={...this.settings};
+    this.saves=this.saves.then(()=>this.saveData(next)).catch(()=>{new Notice(tr('notice.saveSettingsFailed'))});
+    return this.saves;
   }
   async activateHomepage() {
     const leaves = this.app.workspace.getLeavesOfType(VIEW_TYPE_HOMEPAGE);
@@ -203,6 +178,7 @@ export default class FleetingNotesPlugin extends Plugin {
     await this.app.workspace.revealLeaf(leaf);
     if (leaf.view instanceof HomepageView) {
       await leaf.view.refresh();
+      leaf.view.timeline?.focus();
     }
   }
   async openCurrentFile() {

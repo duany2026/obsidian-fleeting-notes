@@ -12,7 +12,9 @@ An Obsidian plugin for capturing fleeting ideas from a home panel and archiving 
 - **UI languages** — follows Obsidian's language setting: Simplified Chinese, Traditional Chinese, or English; anything else falls back to English. No separate setting.
 - **Archive format is language-neutral** (`2026-06.md`, `## 2026-06-01`, `- 13:40`), so switching the interface language never affects existing notes.
 
-Install from Obsidian's Community Plugins directory (search **Fleeting Notes Capture**), or see [安装](#安装) below for manual / BRAT installation. MIT license — see [LICENSE](./LICENSE).
+Install manually using the three plugin files. Preserve `data.json` on upgrade. See [安装](#安装). MIT license — see [LICENSE](./LICENSE).
+
+**1.5.0** — Journal date sections, inline and indented entries, daily / weekly / monthly / yearly templates, history search, Markdown, reviews and guarded edits. Detect an existing archive in Settings, inspect the preview and apply before writing. Detection is read-only. This supports date-heading journals, not every Thino storage mode.
 
 ---
 
@@ -20,7 +22,16 @@ Install from Obsidian's Community Plugins directory (search **Fleeting Notes Cap
 
 一个 Obsidian 插件：在主页面板内快速记录零散想法（闪念），自动按周期归档到 Markdown 文件，按日期分组展示，支持手机端。
 
-安装：Obsidian 设置 → 第三方插件 → 浏览，搜「Fleeting Notes Capture」→ 安装启用。手动安装 / BRAT 方式见[安装](#安装)。
+手动安装 / BRAT 方式见[安装](#安装)。升级仅替换 `main.js`、`manifest.json` 和 `styles.css`，保留原 `data.json`。
+
+## 1.5.0 · 接入已有 Journal
+
+1. 在插件设置选择候选目录或输入库内路径，点击「识别」。候选目录按文件名统计，不代表其中的笔记都是闪念。
+2. 核对文件数和记录数后点击「填入」。可修改周期、文件名、日期标题、时间精度和正文样式。模板不含 `.md`，如 `YYYY-MM月复盘`、`YYYY/随记-YYYY`、`GGGG-[W]WW`。
+3. 检查下方路径和示例，点击「保存设置」。同一目录可混读多种历史周期。建议选择专用目录，并避免两个插件同时写同一文件。
+4. 主页选择「全部」浏览历史；搜索、日期和标签可组合筛选。点击回形针嵌入库内已有附件；日期留空则写入今天。撤销仅支持本次会话最近一次操作，文件已被其他程序更改时拒绝覆盖。撤销首次写入保留空文件。
+
+兼容范围为日期标题下的时间列表，不包括仅靠文件名提供日期的普通日记、数据库或所有 Thino 私有格式。
 
 ## 功能特性
 
@@ -64,7 +75,7 @@ Install from Obsidian's Community Plugins directory (search **Fleeting Notes Cap
 格式约定：
 
 - `## YYYY-MM-DD` 为日期分区标题，可在日期后附加备注，**备注与日期之间需以空格分隔**（`## 2026-06-01 会议`；写成 `## 2026-06-01会议` 会被视为一个新的日期分区，追加与解析两侧判定一致）
-- `- HH:MM` 为条目时间戳，插件写入的内容以 Tab 缩进、支持多行；手工编辑时使用 Tab 或至少 2 空格缩进都能正常显示
+- `- HH:mm` 或 `- HH:mm:ss` 为条目时间戳。支持正文同行、Tab 或四空格缩进，也可读取两空格缩进。
 - 手写的日期标题支持不补零（如 `## 2026-9-5`）以及标题前后多空格，插件会自动归入对应日期；时间小时未补零（如 `- 9:05`）同样会识别并归一显示
 
 归档格式只用日期和时间、与语言无关——切换界面语言后，原来的文件照常读写，不会改动。
@@ -74,22 +85,22 @@ Install from Obsidian's Community Plugins directory (search **Fleeting Notes Cap
 | 设置 | 说明 |
 | --- | --- |
 | 存储目录 | 归档文件所在文件夹，留空为库根目录。修改后不会迁移已有文件 |
-| 文件归档周期 | 新记录按 月 / 周 / 年 归档，切换不影响已有文件 |
-| 主页显示范围 | 「最近记录」区域展示 本月 / 本周 / 今日（点击主页顶部胶囊或在此设置均可切换） |
+| 文件归档周期 | 新记录按日 / 周 / 月 / 年归档，切换周期会重置草稿中的文件名模板，请核对预览 |
+| 主页显示范围 | 全部 / 本月 / 本周 / 今日 |
 
 > 界面语言不提供单独选项：始终跟随 Obsidian 的界面语言（简体中文 / 繁体中文 / English，其他语言显示英文）。
 
 ## 行为说明
 
-- 归档文件名可重命名（如加后缀），插件优先使用标准名 `2026-06.md`；找不到标准名时，只有文件名以同周期开头**且内容符合归档格式**的文件才会被当作备胎，普通笔记不会被误认或误写。使用非标准命名的归档文件时，插件会在首次写入时提示一次记录的写入位置并记住该文件名，之后不再重复提示
-- 修改存储目录不会自动迁移已有文件，可手动移动后由插件重新识别
-- 同一周期内若存在多个可识别文件，写入目标以标准文件名为准
+- 读取可识别的历史日期文件，新增仅使用确认的目标模板；编辑、删除按原始文件和原文快照校验。
+- 修改目录不会自动迁移文件。目录和模板以预览为准；请在首次写入前确认。
+- 日期标题和时间列表并非独有格式，请避免把普通日记、备份与闪念混放。同目录中符合格式的记录也可能显示。
 
 ---
 
 ## 安装
 
-**社区市场（推荐）**：Obsidian 设置 → 第三方插件 → 浏览 → 搜「Fleeting Notes Capture」→ 安装启用。
+GitHub 发行与社区审核独立，以下为手动安装步骤。
 
 **手动安装**：
 
@@ -102,6 +113,15 @@ Install from Obsidian's Community Plugins directory (search **Fleeting Notes Cap
 ---
 
 ## 版本记录
+
+### 1.5.0（2027-01-01）
+
+- 支持日期标题下的 Journal 时间列表：正文可与时间同行，也可换行缩进；兼容秒级时间。
+- 可识别候选目录和文件名模板，按日、周、月或年归档。保存设置前可预览写入路径，不迁移旧笔记。
+- 新增历史搜索、标签与日期筛选、补记、热力图、随机回顾和往年今日。支持 Markdown 展示、双链及库内附件。
+- 支持编辑、删除和单步撤销。检测到原文件变化时拒绝覆盖，请刷新后重试。
+
+**升级提醒**：保留原 `data.json`，仅替换三个插件文件。接入已有 Journal 时，先在设置中选择目录，点击「识别」→「填入」，核对目标路径后保存；避免多个插件同时写入。只支持日期标题下的时间列表，不代表兼容所有 Thino 模式。
 
 ### 1.4.2（2026-12-27）
 

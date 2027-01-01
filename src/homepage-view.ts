@@ -3,6 +3,8 @@ import { NoteManager } from "./note-manager";
 import { DisplayRange, FleetingNotesSettings, RecentEntry } from "./types";
 import { errorText, I18nKey, tr } from "./i18n";
 
+import {Timeline} from './timeline';
+import {Journal} from './journal';
 export const VIEW_TYPE_HOMEPAGE = "fleeting-notes-homepage";
 export class HomepageView extends ItemView {
 	private noteManager: NoteManager;
@@ -59,7 +61,9 @@ export class HomepageView extends ItemView {
     this.setupResizeObserver();
     await this.refreshContent();
   }
+  timeline?:Timeline;
   async onClose() {
+    this.timeline?.stop();this.timeline=undefined;
     this._focusSeq++;
     if (this._openFileTimer) {
       window.clearTimeout(this._openFileTimer);
@@ -119,6 +123,10 @@ export class HomepageView extends ItemView {
       attr: { placeholder: tr("view.placeholder"), rows: "2" }
     });
     const composerFoot = composer.createDiv({ cls: "fn-composer-foot" });
+    if(this.noteManager instanceof Journal){
+      this.timeline=new Timeline(this,this.noteManager,this.settings,()=>this.refreshContent(),r=>this.setDisplayRange(r));
+      this.timeline.mount(root,composerFoot,textArea);
+    }
     const submitBtn = composerFoot.createEl("button", { cls: "fn-submit-btn", attr: { type: "button" } });
     submitBtn.createSpan({ text: tr("view.submit") });
     const autoResize = () => {
@@ -151,7 +159,8 @@ export class HomepageView extends ItemView {
     return btn;
   }
   async setDisplayRange(range: DisplayRange): Promise<void> {
-    if (this.settings.displayRange === range) return;
+    if(range!=='all')this.timeline?.reset();
+    if (this.settings.displayRange === range) return this.refreshContent();
     this.settings.displayRange = range;
     if (this.todayBadge) this.todayBadge.setAttribute("aria-pressed", String(range === "today"));
     if (this.weekBadge) this.weekBadge.setAttribute("aria-pressed", String(range === "week"));
@@ -188,7 +197,9 @@ export class HomepageView extends ItemView {
       const daysFromMonday = now.getDay() === 0 ? 6 : now.getDay() - 1;
       weekStart.setDate(now.getDate() - daysFromMonday);
       const weekStartStr = `${weekStart.getFullYear()}-${String(weekStart.getMonth() + 1).padStart(2, "0")}-${String(weekStart.getDate()).padStart(2, "0")}`;
-      const weekCount = entries.filter((e) => e.date >= weekStartStr).length;
+      const sunday = new Date(weekStart);sunday.setDate(sunday.getDate()+6);
+      const weekEndStr=this.noteManager instanceof Journal?this.noteManager.getTodayStr(sunday):todayStr;
+      const weekCount = entries.filter((e) => e.date >= weekStartStr && e.date<=weekEndStr).length;
       if (this.weekBadge)
         this.weekBadge.setText(tr("view.badge.week", { n: weekCount }));
       const monthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
@@ -208,16 +219,8 @@ export class HomepageView extends ItemView {
         this.monthBadge.toggleClass("is-active", activeRange === "month");
         this.monthBadge.setAttribute("aria-pressed", String(activeRange === "month"));
       }
-      const filtered = entries.filter((e) => {
-        switch (this.settings.displayRange) {
-          case "today":
-            return e.date === todayStr;
-          case "week":
-            return e.date >= weekStartStr;
-          default:
-            return e.date.startsWith(monthStr);
-        }
-      });
+      const base = entries.filter(e=>activeRange==='all'||(activeRange==='today'?e.date===todayStr:activeRange==='week'?e.date>=weekStartStr&&e.date<=weekEndStr:e.date.startsWith(monthStr)));
+      const filtered=this.timeline?this.timeline.filter(entries,base):base;
       if (this.listCount) {
         this.listCount.setText(`${filtered.length}`);
         this.listCount.toggleClass("fn-hidden", filtered.length === 0);
@@ -242,7 +245,7 @@ export class HomepageView extends ItemView {
         let lastDate = "";
         let dayBody: HTMLElement | null = null;
         let animateFirst = this._animateNextTop;
-        for (const entry of filtered) {
+        for (const entry of this.timeline?.page(filtered)??filtered) {
           if (entry.date !== lastDate) {
             const day = this.listEl.createDiv({ cls: "fn-day" });
             const dayHead = day.createDiv({ cls: "fn-day-head" });
@@ -268,7 +271,8 @@ export class HomepageView extends ItemView {
           const item = dayBody.createDiv({ cls: animateFirst ? "fn-item fn-item-enter" : "fn-item" });
           animateFirst = false;
           const contentCol = item.createDiv({ cls: "fn-item-content-col" });
-          contentCol.createDiv({ cls: "fn-item-content", text: entry.content });
+          if(this.timeline)this.timeline.render(contentCol,entry);
+          else contentCol.createDiv({ cls: "fn-item-content", text: entry.content });
           const rightCol = item.createDiv({ cls: "fn-item-right-col" });
           rightCol.createSpan({ cls: "fn-item-time", text: entry.time });
           const goBtn = rightCol.createEl("button", { cls: "fn-goto-btn", attr: { type: "button" } });
@@ -280,6 +284,7 @@ export class HomepageView extends ItemView {
             void this.navigateToEntry(entry.filePath, entry.line, entry);
           });
         }
+        this.timeline?.footer(this.listEl);
       }
     } catch (e) {
       console.error("FleetingNotes refreshContent failed:", e);
@@ -390,8 +395,7 @@ export class HomepageView extends ItemView {
     if (this._autoResize) this._autoResize();
     let saved = false;
     try {
-      await this.noteManager.appendEntry(text);
-      saved = true;
+      if(this.timeline&&this.noteManager instanceof Journal){const date=this.timeline.capture();await this.noteManager.appendEntry(text,date);saved=true;this.timeline?.saved(date)}else{await this.noteManager.appendEntry(text);saved=true}
     } catch (e) {
       textArea.value = textArea.value ? `${text}\n${textArea.value}` : text;
       if (this._autoResize) this._autoResize();

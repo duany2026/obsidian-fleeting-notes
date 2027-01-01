@@ -1,7 +1,8 @@
-export type FilePeriod = "month" | "week" | "year";
-export type DisplayRange = "month" | "week" | "today";
+export type FilePeriod = "month" | "week" | "year" | "day";
+export type DisplayRange = "month" | "week" | "today" | "all";
+export interface Format { template?: string; heading?: string; layout?: string; seconds?: boolean; history?: string[]; configured?: boolean; }
 
-export interface FleetingNotesSettings {
+export interface FleetingNotesSettings extends Format {
 	storageFolder: string;
 	filePeriod: FilePeriod;
 	displayRange: DisplayRange;

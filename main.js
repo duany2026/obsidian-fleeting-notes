@@ -2,9 +2,9 @@ var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __hasOwnProp = Object.prototype.hasOwnProperty;
-var __export = (target, all) => {
+var __export = (target2, all) => {
   for (var name in all)
-    __defProp(target, name, { get: all[name], enumerable: true });
+    __defProp(target2, name, { get: all[name], enumerable: true });
 };
 var __copyProps = (to, from, except, desc) => {
   if (from && typeof from === "object" || typeof from === "function") {
@@ -22,7 +22,7 @@ __export(main_exports, {
   default: () => FleetingNotesPlugin
 });
 module.exports = __toCommonJS(main_exports);
-var import_obsidian5 = require("obsidian");
+var import_obsidian7 = require("obsidian");
 
 // src/types.ts
 var DEFAULT_SETTINGS = {
@@ -31,6 +31,9 @@ var DEFAULT_SETTINGS = {
   displayRange: "month",
   acceptedFallbackNames: []
 };
+
+// src/journal.ts
+var import_obsidian3 = require("obsidian");
 
 // src/note-manager.ts
 var import_obsidian2 = require("obsidian");
@@ -389,14 +392,14 @@ function applyFleetingAppend(existing, todayStr, entry) {
   if (insertIdx === openLine && lines[openLine].startsWith("  ")) {
     const closing = lines[openLine].slice(0, lines[openLine].indexOf(marker)) + marker;
     const separator = existing.endsWith("\n") ? "" : eol;
-    const header2 = headerIdx < 0 ? eol + `## ${todayStr}` + eol + eol : "";
-    return existing + separator + closing + eol + header2 + entryEol + eol;
+    const header3 = headerIdx < 0 ? eol + `## ${todayStr}` + eol + eol : "";
+    return existing + separator + closing + eol + header3 + entryEol + eol;
   }
   const before = lines.slice(0, insertIdx).join("\n").replace(/(?:\r?\n)*\r?$/, "");
   const rest = lines.slice(insertIdx).join("\n");
-  const header = headerIdx < 0 ? (before ? eol : "") + `## ${todayStr}` + eol + eol : "";
+  const header2 = headerIdx < 0 ? (before ? eol : "") + `## ${todayStr}` + eol + eol : "";
   const separatorBeforeRest = rest ? eol : "";
-  return (before ? before + eol : "") + header + entryEol + eol + separatorBeforeRest + rest;
+  return (before ? before + eol : "") + header2 + entryEol + eol + separatorBeforeRest + rest;
 }
 var _NoteManager = class _NoteManager {
   constructor(app, settings, persistSettings) {
@@ -428,7 +431,8 @@ var _NoteManager = class _NoteManager {
   }
   enqueueWrite(task) {
     const run = this.writeQueue.then(task, task);
-    this.writeQueue = run.catch(() => {
+    this.writeQueue = run.then(() => {
+    }, () => {
     });
     return run;
   }
@@ -578,11 +582,11 @@ var _NoteManager = class _NoteManager {
     const indented = content.split(/\r?\n/).map((line) => "	" + line).join("\n");
     const entry = `- ${this.getTimeStr(now)}
 ${indented}`;
-    const append = (existing) => applyFleetingAppend(existing, todayStr, entry);
+    const append2 = (existing) => applyFleetingAppend(existing, todayStr, entry);
     this._markSelfWrite((0, import_obsidian2.normalizePath)(filePath));
     let ensured;
     try {
-      ensured = await this.ensureFileExists(filePath, append(""));
+      ensured = await this.ensureFileExists(filePath, append2(""));
     } catch (e) {
       this._clearSelfWrite((0, import_obsidian2.normalizePath)(filePath));
       throw new Error(tr("error.openFile", { path: String(filePath), msg: errorText(e) }));
@@ -591,7 +595,7 @@ ${indented}`;
     this._markSelfWrite(file.path);
     if (!created) {
       try {
-        await this.app.vault.process(file, append);
+        await this.app.vault.process(file, append2);
       } catch (e) {
         this._clearSelfWrite(file.path);
         throw new Error(tr("error.writeFile", { path: String(file.path), msg: errorText(e) }));
@@ -696,9 +700,9 @@ ${indented}`;
     const localSeen = /* @__PURE__ */ new Map();
     for (let i = 0; i < lines.length; i++) {
       if (mask[i]) continue;
-      const header = dayHeader(lines[i]);
-      if (header) {
-        currentDate = header;
+      const header2 = dayHeader(lines[i]);
+      if (header2) {
+        currentDate = header2;
         continue;
       }
       if (HEADING_BOUNDARY.test(lines[i])) {
@@ -747,10 +751,644 @@ ${indented}`;
 _NoteManager.SELF_WRITE_TTL_MS = 2e3;
 var NoteManager = _NoteManager;
 
+// src/journal.ts
+var L = (cn, en2, tw = cn) => I18N_LANG === "en" ? en2 : I18N_LANG === "zh-TW" ? tw : cn;
+var defaults = { day: "YYYY-MM-DD", week: "GGGG-[W]WW", month: "YYYY-MM", year: "YYYY" };
+var pad = (n) => String(n).padStart(2, "0");
+var day = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+var tokens = /\[W\]|YYYY|GGGG|MM|DD|WW/g;
+function format(t, d) {
+  const th = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 4 - (d.getDay() || 7));
+  const y = th.getFullYear(), w = 1 + Math.floor(Math.round((+th - +new Date(y, 0, 1)) / 864e5) / 7);
+  const values = {
+    "[W]": "W",
+    GGGG: String(y),
+    WW: pad(w),
+    YYYY: String(d.getFullYear()),
+    MM: pad(d.getMonth() + 1),
+    DD: pad(d.getDate())
+  };
+  return t.replace(tokens, (k) => values[k]);
+}
+function fail() {
+  throw Error(
+    L(
+      "\u6587\u4EF6\u6216\u8BBE\u7F6E\u5DF2\u53D8\u5316\uFF0C\u6216\u8BB0\u5F55\u8FB9\u754C\u4E0D\u660E\u786E\u3002\u8BF7\u5237\u65B0\u5E76\u68C0\u67E5\u539F\u6587\u3002",
+      "File or settings changed, or ambiguous record. Refresh and check the source.",
+      "\u6A94\u6848\u6216\u8A2D\u5B9A\u5DF2\u8B8A\u66F4\uFF0C\u6216\u8A18\u9304\u908A\u754C\u4E0D\u660E\u3002\u8ACB\u91CD\u65B0\u6574\u7406\u4E26\u6AA2\u67E5\u539F\u6587\u3002"
+    )
+  );
+}
+function invalid() {
+  throw Error(
+    L(
+      "\u8BF7\u68C0\u67E5\u76F8\u5BF9\u8DEF\u5F84\u3001\u65E5\u671F\u6807\u9898\u548C\u6587\u4EF6\u540D\u4E2D\u7684\u5468\u671F\u6807\u8BB0\u3002",
+      "Check the relative path, heading and period tokens.",
+      "\u8ACB\u6AA2\u67E5\u76F8\u5C0D\u8DEF\u5F91\u3001\u65E5\u671F\u6A19\u984C\u8207\u6A94\u540D\u4E2D\u7684\u9031\u671F\u6A19\u8A18\u3002"
+    )
+  );
+}
+function target(c, d, dir = ".obsidian") {
+  var _a, _b;
+  const t = c.template || defaults[c.filePeriod], parts = (t == null ? void 0 : t.match(tokens)) || [];
+  const want = (_b = (_a = defaults[c.filePeriod]) == null ? void 0 : _a.match(tokens)) == null ? void 0 : _b.filter((x) => x !== "[W]");
+  if (!want || !Number.isFinite(+d) || want.some((x) => !parts.includes(x)) || parts.some((x) => x !== "[W]" && !want.includes(x)) || /\.md$/i.test(t))
+    invalid();
+  if (c.heading && !/^#{1,6} YYYY([-./年])MM[-./月]DD日?$/.test(c.heading)) invalid();
+  const path = (c.storageFolder ? c.storageFolder + "/" : "") + format(t, d) + ".md";
+  if (path.split("/").some(
+    (s) => !s || s.startsWith(".") || s.trim() !== s || /[. ]$|[\\:*?"<>|#\[\]\x00-\x1f]|^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(s)
+  ) || path.toLowerCase().startsWith(dir.toLowerCase() + "/") || backup(path))
+    invalid();
+  return path;
+}
+var backup = (p) => /(备份|備份|冲突|衝突|副本|backup|conflict|\.bak\.|\(\d+\)\.md$|\bcopy\b)/i.test(p);
+function infer(name) {
+  const base = name.replace(/\.md$/i, "");
+  const m = base.match(/(?:19|20)\d\d(?:(?:-?W\d\d)|(?:[-.年]?\d\d(?:[-.月]?\d\d)?))?/i);
+  if (!m) return null;
+  const raw = m[0], week = /W/i.test(raw), n = raw.replace(/\D/g, "").length;
+  const period = week ? "week" : n === 8 ? "day" : n === 6 ? "month" : "year";
+  let k = 0;
+  const keys = week ? ["GGGG", "WW"] : ["YYYY", "MM", "DD"];
+  const template = base.replace(raw, raw.replace(/\d{4}|\d\d/g, () => keys[k++]).replace(/W(?=WW)/, "[W]"));
+  return { filePeriod: period, template };
+}
+function matches(name, t) {
+  const pat = t.split(/(\[W\]|YYYY|GGGG|MM|DD|WW)/).map(
+    (x) => x === "[W]" ? "W" : /^(YYYY|GGGG)$/.test(x) ? "\\d{4}" : /^(MM|DD|WW)$/.test(x) ? "\\d{2}" : x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+  ).join("");
+  return new RegExp("^" + pat + "\\.md$", "i").test(name);
+}
+var header = /^ {0,3}(#{1,6})[ \t]+(\d{4})([-./年])(\d{1,2})([-./月])(\d{1,2})(日?)(?=\s|$)/;
+var stamp = /^- ([01]?\d|2[0-3]):([0-5]\d)(:[0-5]\d)?(?:[ \t]+(.*))?$/;
+function parse(text, filePath) {
+  var _a, _b, _c;
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/), { mask, openLine } = fenceMask(lines);
+  const broken = openLine >= 0 || /^---\s*$/.test(lines[0]) && !lines.slice(1).some((s) => /^---\s*$/.test(s));
+  const rows = [], heads = /* @__PURE__ */ new Map(), occ = /* @__PURE__ */ new Map();
+  let date = "", heading = "";
+  for (let i = 0; i < lines.length; i++) {
+    if (mask[i]) continue;
+    const s = lines[i], h = s.match(header);
+    if (/^ {0,3}#{1,6}(\s|$)/.test(s)) date = "";
+    if (h) {
+      date = `${h[2]}-${pad(+h[4])}-${pad(+h[6])}`;
+      if (day(/* @__PURE__ */ new Date(date + "T12:00:00")) !== date) {
+        date = "";
+        continue;
+      }
+      heading = h[1] + " YYYY" + h[3] + "MM" + h[5] + "DD" + h[7];
+      if (!heads.has(date)) heads.set(date, []);
+      heads.get(date).push(i);
+      continue;
+    }
+    const m = s.match(stamp);
+    if (!m || !date) continue;
+    let end = i + 1, j = end;
+    while (j < lines.length) {
+      if (!lines[j].trim()) {
+        j++;
+        continue;
+      }
+      if (!/^(\t| {2})/.test(lines[j])) break;
+      end = ++j;
+    }
+    const body = lines.slice(i + 1, end), indent = ((_b = (_a = body.find((l) => l.trim())) == null ? void 0 : _a.match(/^(\t| {4}| {2})/)) == null ? void 0 : _b[1]) || "    ";
+    const inline = !!m[4], content = [
+      ...inline ? [m[4]] : [],
+      ...body.map((l) => l.startsWith(indent) ? l.slice(indent.length) : l)
+    ].join("\n");
+    if (!content.trim()) continue;
+    const time = pad(+m[1]) + ":" + m[2] + (m[3] || ""), key = JSON.stringify([date, time, content]);
+    const unsafe = broken || body.some((l) => l.trim() && !l.startsWith(indent)) || !!(((_c = lines[end]) == null ? void 0 : _c.trim()) && !/^(?:[-*+] |#{1,6} )/.test(lines[end]));
+    rows.push({
+      date,
+      time,
+      content,
+      filePath,
+      line: i,
+      end,
+      indent,
+      inline,
+      unsafe,
+      occurrence: occ.get(key) || 0
+    });
+    occ.set(key, (occ.get(key) || 0) + 1);
+    i = end - 1;
+  }
+  return { rows, lines, heads, heading, broken, mask };
+}
+function encode(time, content, inline, indent, eol) {
+  if (!content.trim()) fail();
+  const b = content.replace(/\r\n/g, "\n").split("\n");
+  return ["- " + time + (inline && b[0].trim() ? " " + b.shift() : ""), ...b.map((l) => indent + l)].join(
+    eol
+  );
+}
+function append(text, path, c, d, body) {
+  if (text.startsWith("\uFEFF")) return "\uFEFF" + append(text.slice(1), path, c, d, body);
+  const doc = parse(text, path), date = day(d), ids = doc.heads.get(date) || [], eol = text.includes("\r\n") ? "\r\n" : "\n";
+  if (doc.broken || ids.length > 1 || !doc.heads.size && text.trim()) fail();
+  const time = pad(d.getHours()) + ":" + pad(d.getMinutes()) + (c.seconds ? ":" + pad(d.getSeconds()) : "");
+  let pos = doc.lines.length;
+  if (ids.length) {
+    pos = ids[0] + 1;
+    while (pos < doc.lines.length && (doc.mask[pos] || !/^ {0,3}#{1,6}(\s|$)/.test(doc.lines[pos]))) pos++;
+  }
+  while (pos > 0 && !doc.lines[pos - 1].trim()) pos--;
+  const off = text.split("\n").slice(0, pos).reduce((a, l) => a + l.length + 1, 0), left = text.slice(0, off), right = text.slice(off);
+  const head = ids.length ? "" : (left.trim() ? eol : "") + format(c.heading || "## YYYY-MM-DD", d) + eol + eol;
+  const next = left + (left && !left.endsWith("\n") ? eol : "") + head + encode(time, body, c.layout === "inline", c.layout === "tab" ? "	" : "    ", eol) + eol + right;
+  const check = parse(next, path);
+  const added = check.rows.findIndex(
+    (r) => r.date === date && r.time === time && r.content === body && r.line === pos + (head ? head.split(eol).length - 1 : 0)
+  );
+  if (added < 0 || check.rows.length !== doc.rows.length + 1) fail();
+  check.rows.splice(added, 1);
+  if (doc.rows.some(
+    (r, i) => r.date !== check.rows[i].date || r.time !== check.rows[i].time || r.content !== check.rows[i].content
+  ))
+    fail();
+  return next;
+}
+var Journal = class extends NoteManager {
+  constructor(host, cfg) {
+    super(host, cfg);
+    this.host = host;
+    this.cfg = cfg;
+    this.cache = /* @__PURE__ */ new Map();
+    this.source = /* @__PURE__ */ new WeakMap();
+    this.generation = 0;
+    this.busy = false;
+    this.closed = false;
+  }
+  key() {
+    const { displayRange, ...rest } = this.cfg;
+    return JSON.stringify(rest);
+  }
+  clear(path) {
+    this.generation++;
+    if (path) this.cache.delete(path);
+    else this.cache.clear();
+  }
+  files(c, scan = false) {
+    const prefix = c.storageFolder ? c.storageFolder + "/" : "";
+    return this.host.vault.getMarkdownFiles().filter((f) => {
+      if (!f.path.startsWith(prefix) || backup(f.path)) return false;
+      const rel = f.path.slice(prefix.length), parts = rel.split("/");
+      const dateTree = parts.slice(0, -1).every((x) => /^\d{4}年?(?:-\d{2})?$/.test(x));
+      return dateTree && !!infer(f.name) && (scan || !!prefix || Object.values(defaults).some((t) => matches(rel, t))) || [c.template || defaults[c.filePeriod], ...c.history || []].some((t) => matches(rel, t));
+    });
+  }
+  async load(f) {
+    const p = f.path, stamp2 = f.stat.mtime + ":" + f.stat.size, old = this.cache.get(p);
+    if ((old == null ? void 0 : old.file) === f && old.stamp === stamp2) return old.doc;
+    const gen = this.generation, text = await this.host.vault.read(f), doc = parse(text, p);
+    if (gen === this.generation && p === f.path) this.cache.set(p, { file: f, text, doc, stamp: stamp2 });
+    return doc;
+  }
+  async detect(c) {
+    const groups = /* @__PURE__ */ new Map();
+    for (const f of this.files(c, true)) {
+      const guess = infer(f.name);
+      if (!guess) continue;
+      const doc = await this.load(f);
+      if (!doc.rows.length || doc.broken) continue;
+      const r = doc.rows[doc.rows.length - 1];
+      const folder = f.path.slice(c.storageFolder ? c.storageFolder.length + 1 : 0, -f.name.length);
+      const prefix = folder.split("/").map(
+        (seg) => seg.replace(/^\d{4}(?=年?$|-)/, guess.filePeriod === "week" ? "GGGG" : "YYYY").replace(/-\d{2}$/, "-MM")
+      ).join("/");
+      const template = prefix + guess.template;
+      const group = groups.get(template) || { ...guess, template, count: 0, files: 0, latest: "" };
+      group.count += doc.rows.length;
+      group.files++;
+      if (group.latest < r.date)
+        Object.assign(group, {
+          latest: r.date,
+          heading: doc.heading,
+          layout: r.inline ? "inline" : r.indent === "	" ? "tab" : "spaces",
+          seconds: r.time.length > 5
+        });
+      groups.set(template, group);
+    }
+    return [...groups.values()].sort((a, b) => b.count - a.count);
+  }
+  async getRecentEntries() {
+    const key = this.key(), out = [], files = this.files(this.cfg);
+    for (let i = 0; i < files.length; i += 6) {
+      await Promise.all(
+        files.slice(i, i + 6).map(async (f) => {
+          const path = f.path, doc = await this.load(f), cache = this.cache.get(path);
+          if ((cache == null ? void 0 : cache.doc) !== doc || key !== this.key()) return;
+          for (const row of doc.rows) {
+            const entry = { ...row };
+            this.source.set(entry, { file: f, text: cache.text, key, row, path });
+            out.push(entry);
+          }
+        })
+      );
+    }
+    return out.sort(
+      (a, b) => b.date.localeCompare(a.date) || b.time.localeCompare(a.time) || a.filePath.localeCompare(b.filePath) || b.line - a.line
+    );
+  }
+  async parseEntriesFromFile(file, entries) {
+    entries.push(...(await this.load(file)).rows);
+  }
+  guard(key) {
+    if (this.busy || this.closed || key !== this.key()) fail();
+  }
+  async change(file, path, key, fn, remember = true) {
+    const v = this.host.vault;
+    let before = "", after = "";
+    const check = () => {
+      this.guard(key);
+      if (file.path !== path || v.getAbstractFileByPath(path) !== file) fail();
+    };
+    check();
+    await v.process(file, (text) => {
+      check();
+      before = text;
+      after = fn(text);
+      return after;
+    });
+    this.clear(path);
+    this.last = remember ? { file, path, before, after, key } : void 0;
+  }
+  destination(d) {
+    const c = this.cfg, path = target(c, d, this.host.vault.configDir);
+    if (!c.configured) {
+      const alternatives = this.files(c, true).filter((f) => {
+        const g = infer(f.name);
+        return g && g.filePeriod === c.filePeriod && f.name === format(g.template, d) + ".md" && f.path !== path;
+      });
+      if (alternatives.length)
+        throw Error(
+          L(
+            "\u8BF7\u5148\u5728\u8BBE\u7F6E\u4E2D\u8BC6\u522B\u5E76\u786E\u8BA4\u5F52\u6863\u6587\u4EF6\u540D\u3002",
+            "Detect and confirm the archive in settings first.",
+            "\u8ACB\u5148\u5728\u8A2D\u5B9A\u4E2D\u8FA8\u8B58\u4E26\u78BA\u8A8D\u6B78\u6A94\u6A94\u540D\u3002"
+          )
+        );
+    }
+    return path;
+  }
+  async ensureCurrentFile() {
+    const key = this.key();
+    return this.enqueueWrite(async () => {
+      this.guard(key);
+      const path = this.destination(/* @__PURE__ */ new Date());
+      await this.ensureDirectoryExists(path.split("/").slice(0, -1).join("/"));
+      this.guard(key);
+      const file = this.host.vault.getAbstractFileByPath(path);
+      if (file && !(file instanceof import_obsidian3.TFile)) fail();
+      return file instanceof import_obsidian3.TFile ? file : await this.host.vault.create(path, "");
+    });
+  }
+  async appendEntry(content, d = /* @__PURE__ */ new Date()) {
+    const key = this.key(), date = /* @__PURE__ */ new Date(+d);
+    return this.enqueueWrite(async () => {
+      this.guard(key);
+      const path = this.destination(date), v = this.host.vault;
+      const file = v.getAbstractFileByPath(path);
+      if (file instanceof import_obsidian3.TFile)
+        return this.change(file, path, key, (t) => append(t, path, this.cfg, date, content));
+      if (file) fail();
+      const after = append("", path, this.cfg, date, content);
+      await this.ensureDirectoryExists(path.split("/").slice(0, -1).join("/"));
+      this.guard(key);
+      const created = await v.create(path, after);
+      this.clear(path);
+      this.last = { file: created, path, key, before: "", after };
+    });
+  }
+  edit(entry, value) {
+    return this.enqueueWrite(async () => {
+      const s = this.source.get(entry);
+      if (!s || s.row.unsafe) fail();
+      const { file, text, path, row, key } = s;
+      await this.change(file, path, key, (current) => {
+        if (current !== text) fail();
+        const lines = text.split("\n"), eol = lines[row.line].endsWith("\r") ? "\r\n" : "\n";
+        const replacement = value === null ? [] : [
+          encode(row.time, value, row.inline, row.indent, eol) + (lines[row.end - 1].endsWith("\r") ? "\r" : "")
+        ];
+        lines.splice(row.line, row.end - row.line, ...replacement);
+        const next = lines.join("\n");
+        const expected = parse(text, path).rows.flatMap(
+          (r) => r.line !== row.line ? [r] : value === null ? [] : [{ ...r, content: value }]
+        );
+        const summary = (rs) => JSON.stringify(rs.map((r) => [r.date, r.time, r.content]));
+        if (summary(expected) !== summary(parse(next, path).rows)) fail();
+        return next;
+      });
+    });
+  }
+  get canUndo() {
+    return !!this.last && this.last.key === this.key();
+  }
+  undo() {
+    const token = this.last;
+    return this.enqueueWrite(async () => {
+      if (!token || token !== this.last) fail();
+      await this.change(
+        token.file,
+        token.path,
+        token.key,
+        (t) => {
+          if (t !== token.after) fail();
+          return token.before;
+        },
+        false
+      );
+    });
+  }
+};
+
 // src/homepage-view.ts
-var import_obsidian3 = require("obsidian");
+var import_obsidian5 = require("obsidian");
+
+// src/timeline.ts
+var import_obsidian4 = require("obsidian");
+function button(parent, name, action, icon) {
+  const b = parent.createEl("button", {
+    text: icon ? "" : name,
+    attr: { type: "button", "aria-label": name, title: name }
+  });
+  if (icon) (0, import_obsidian4.setIcon)(b, icon);
+  b.onclick = () => {
+    void action();
+  };
+  return b;
+}
+var Timeline = class {
+  constructor(view, journal, cfg, refresh, range) {
+    this.view = view;
+    this.journal = journal;
+    this.cfg = cfg;
+    this.refresh = refresh;
+    this.range = range;
+    this.anniversary = false;
+    this.last = [];
+    this.limit = 40;
+    this.more = false;
+  }
+  reset() {
+    this.review = null;
+    this.anniversary = false;
+    this.limit = 40;
+    this.search.value = "";
+    this.date.value = "";
+    this.tags.value = "";
+  }
+  focus() {
+    var _a, _b;
+    (_a = this.input) == null ? void 0 : _a.focus();
+    (_b = this.input) == null ? void 0 : _b.scrollIntoView({ block: "center" });
+  }
+  stop() {
+    window.clearTimeout(this.timer);
+    if (this.renderer) this.view.removeChild(this.renderer);
+    this.renderer = null;
+  }
+  async run(fn) {
+    try {
+      await fn();
+      await this.refresh();
+      return true;
+    } catch (e) {
+      new import_obsidian4.Notice(errorText(e));
+      return false;
+    }
+  }
+  mount(root, foot, input) {
+    this.input = input;
+    foot.addClass("fn-tools");
+    this.back = foot.createEl("input", {
+      type: "date",
+      attr: { "aria-label": L("\u8865\u8BB0\u65E5\u671F\uFF0C\u7559\u7A7A\u4E3A\u4ECA\u5929", "Backdate, blank for today", "\u88DC\u8A18\u65E5\u671F\uFF0C\u7559\u7A7A\u70BA\u4ECA\u5929") }
+    });
+    const attach = (embed) => {
+      const app = this.view.app;
+      const pick = new class extends import_obsidian4.FuzzySuggestModal {
+        getItems() {
+          return app.vault.getFiles().filter((f) => embed ? f.extension !== "md" : f.extension === "md");
+        }
+        getItemText(f) {
+          return f.path;
+        }
+        onChooseItem(f) {
+          const link = app.fileManager.generateMarkdownLink(f, target(cfg, /* @__PURE__ */ new Date(), app.vault.configDir));
+          input.setRangeText(
+            (embed && !link.startsWith("!") ? "!" : "") + link,
+            input.selectionStart,
+            input.selectionEnd,
+            "end"
+          );
+          input.dispatchEvent(new Event("input"));
+          input.focus();
+        }
+      }(app);
+      const cfg = this.cfg;
+      pick.open();
+    };
+    button(foot, L("\u63D2\u5165\u53CC\u94FE", "Link note", "\u63D2\u5165\u96D9\u93C8"), () => attach(false), "link");
+    button(
+      foot,
+      L("\u5D4C\u5165\u5E93\u5185\u9644\u4EF6", "Embed vault attachment", "\u5D4C\u5165\u5EAB\u5167\u9644\u4EF6"),
+      () => attach(true),
+      "paperclip"
+    );
+    const tools = root.createDiv({ cls: "fn-tools fn-filters" });
+    this.search = tools.createEl("input", {
+      type: "search",
+      placeholder: L("\u641C\u7D22\u5168\u90E8\u8BB0\u5F55 / #\u6807\u7B7E", "Search history / #tag", "\u641C\u5C0B\u5168\u90E8\u8A18\u9304 / #\u6A19\u7C64")
+    });
+    this.all = button(tools, L("\u5168\u90E8", "All"), () => {
+      this.reset();
+      void this.showAll();
+    });
+    this.undo = button(
+      tools,
+      L("\u64A4\u9500\u4E0A\u6B21\u66F4\u6539", "Undo last change", "\u5FA9\u539F\u4E0A\u6B21\u8B8A\u66F4"),
+      () => this.run(() => this.journal.undo()),
+      "undo-2"
+    );
+    this.extra = root.createEl("details", { cls: "fn-explore" });
+    this.extra.createEl("summary", {
+      text: L("\u65E5\u671F\u3001\u6807\u7B7E\u4E0E\u56DE\u987E", "Dates, tags & review", "\u65E5\u671F\u3001\u6A19\u7C64\u8207\u56DE\u9867")
+    });
+    const row = this.extra.createDiv({ cls: "fn-tools" });
+    this.date = row.createEl("input", {
+      type: "date",
+      attr: { "aria-label": L("\u7B5B\u9009\u65E5\u671F", "Filter date", "\u7BE9\u9078\u65E5\u671F") }
+    });
+    this.tags = row.createEl("select", { attr: { "aria-label": L("\u6807\u7B7E", "Tags", "\u6A19\u7C64") } });
+    const update = () => {
+      this.limit = 40;
+      this.review = null;
+      this.anniversary = false;
+      void this.showAll();
+    };
+    this.date.onchange = this.tags.onchange = update;
+    this.search.oninput = () => {
+      window.clearTimeout(this.timer);
+      this.timer = window.setTimeout(update, 180);
+    };
+    button(row, L("\u968F\u673A\u56DE\u987E", "Random", "\u96A8\u6A5F\u56DE\u9867"), () => {
+      this.reset();
+      this.review = this.last[Math.floor(Math.random() * this.last.length)];
+      void this.showAll();
+    });
+    button(row, L("\u5F80\u5E74\u4ECA\u65E5", "On this day"), () => {
+      this.reset();
+      this.anniversary = true;
+      void this.showAll();
+    });
+    this.heat = this.extra.createDiv({ cls: "fn-heat" });
+    this.label = root.createDiv({ cls: "fn-result" });
+    this.status = foot.parentElement.createDiv({ cls: "fn-result", attr: { role: "status" } });
+  }
+  async showAll() {
+    if (this.cfg.displayRange === "all") await this.refresh();
+    else await this.range("all");
+  }
+  capture() {
+    const now = /* @__PURE__ */ new Date();
+    if (this.back.validity.badInput) throw Error(L("\u65E5\u671F\u65E0\u6548", "Invalid date", "\u65E5\u671F\u7121\u6548"));
+    if (this.back.value) {
+      const d = /* @__PURE__ */ new Date(this.back.value + "T12:00:00");
+      now.setFullYear(d.getFullYear(), d.getMonth(), d.getDate());
+    }
+    return now;
+  }
+  saved(d) {
+    this.back.value = "";
+    this.status.setText(L("\u5DF2\u5199\u5165 ", "Saved to ", "\u5DF2\u5BEB\u5165 ") + target(this.cfg, d));
+    this.reset();
+  }
+  filter(entries, base) {
+    this.last = entries;
+    this.undo.disabled = !this.journal.canUndo;
+    this.all.setAttribute("aria-pressed", String(this.cfg.displayRange === "all"));
+    if (this.renderer) this.view.removeChild(this.renderer);
+    this.renderer = this.view.addChild(new import_obsidian4.Component());
+    const tag = this.tags.value, available = /* @__PURE__ */ new Set(), counts = /* @__PURE__ */ new Map();
+    const tags = (e) => {
+      var _a;
+      return ((_a = e.content.match(/(?:^|\s)#[\p{L}\p{N}_/-]+/gu)) == null ? void 0 : _a.map((s) => s.trim())) || [];
+    };
+    for (const e of entries) {
+      for (const t of tags(e)) available.add(t);
+      counts.set(e.date, (counts.get(e.date) || 0) + 1);
+    }
+    this.tags.empty();
+    this.tags.createEl("option", { text: L("\u6240\u6709\u6807\u7B7E", "Any tag", "\u6240\u6709\u6A19\u7C64"), value: "" });
+    for (const t of [...available].sort()) this.tags.createEl("option", { text: t, value: t });
+    this.tags.value = available.has(tag) ? tag : "";
+    this.heat.empty();
+    const today = day(/* @__PURE__ */ new Date());
+    for (let i = 83; i >= 0; i--) {
+      const d = /* @__PURE__ */ new Date();
+      d.setDate(d.getDate() - i);
+      const key = day(d), n = counts.get(key) || 0;
+      const cell = button(this.heat, key + " \xB7 " + n, () => {
+        this.reset();
+        this.date.value = key;
+        void this.showAll();
+      });
+      cell.setText("");
+      cell.dataset.level = String(Math.min(n, 3));
+    }
+    const q = this.search.value.trim().toLowerCase(), r = this.review;
+    const out = base.filter(
+      (e) => (!q || (e.date + " " + e.time + " " + e.content).toLowerCase().includes(q)) && (!this.date.value || e.date === this.date.value) && (!this.tags.value || tags(e).includes(this.tags.value)) && (!this.anniversary || e.date < today && e.date.slice(5) === today.slice(5)) && (!r || e.filePath === r.filePath && e.line === r.line && e.content === r.content)
+    );
+    this.label.setText(
+      [
+        this.anniversary ? L("\u5F80\u5E74\u4ECA\u65E5", "On this day") : r ? L("\u968F\u673A\u56DE\u987E", "Random", "\u96A8\u6A5F\u56DE\u9867") : "",
+        this.date.value,
+        this.tags.value
+      ].filter(Boolean).join(" \xB7 ")
+    );
+    this.more = out.length > this.limit;
+    return out;
+  }
+  page(entries) {
+    return entries.slice(0, this.limit);
+  }
+  footer(el) {
+    if (this.more)
+      button(el, L("\u52A0\u8F7D\u66F4\u591A", "Load more", "\u8F09\u5165\u66F4\u591A"), () => {
+        this.limit += 40;
+        void this.refresh();
+      });
+  }
+  render(col, e) {
+    const body = col.createDiv({ cls: "fn-item-content markdown-rendered" });
+    void import_obsidian4.MarkdownRenderer.render(this.view.app, e.content, body, e.filePath, this.renderer).catch(
+      () => body.setText(e.content)
+    );
+    const tools = col.createDiv({ cls: "fn-row-actions" });
+    button(tools, L("\u7F16\u8F91", "Edit", "\u7DE8\u8F2F"), () => this.dialog(e, false), "pencil");
+    button(tools, L("\u5220\u9664", "Delete", "\u522A\u9664"), () => this.dialog(e, true), "trash-2");
+  }
+  dialog(e, del) {
+    const self = this, dialog = new class extends import_obsidian4.Modal {
+      constructor() {
+        super(...arguments);
+        this.busy = false;
+        this.done = false;
+        this.until = 0;
+      }
+      close() {
+        if (this.busy) return;
+        if (!this.done && this.draft && this.draft.value !== e.content && Date.now() > this.until) {
+          this.until = Date.now() + 4e3;
+          new import_obsidian4.Notice(L("\u518D\u5173\u95ED\u4E00\u6B21\u653E\u5F03\u4FEE\u6539", "Close again to discard edits", "\u518D\u6B21\u95DC\u9589\u653E\u68C4\u4FEE\u6539"));
+          return;
+        }
+        super.close();
+      }
+    }(this.view.app);
+    dialog.open();
+    dialog.titleEl.setText(
+      (del ? L("\u786E\u8BA4\u5220\u9664\uFF1F", "Delete entry?", "\u78BA\u8A8D\u522A\u9664\uFF1F") : L("\u7F16\u8F91", "Edit", "\u7DE8\u8F2F")) + " \xB7 " + e.date + " " + e.time
+    );
+    const el = dialog.contentEl;
+    el.createEl("small", { text: e.filePath });
+    if (del) el.createEl("pre", { cls: "fn-preview", text: e.content });
+    else {
+      dialog.draft = el.createEl("textarea", { cls: "fn-draft" });
+      dialog.draft.value = e.content;
+      dialog.draft.focus();
+    }
+    const footer = el.createDiv({ cls: "fn-tools" });
+    button(footer, L("\u53D6\u6D88", "Cancel"), () => dialog.close());
+    const submit = button(footer, del ? L("\u5220\u9664", "Delete", "\u522A\u9664") : L("\u4FDD\u5B58", "Save", "\u5132\u5B58"), async () => {
+      if (dialog.busy) return;
+      dialog.busy = submit.disabled = true;
+      try {
+        await self.journal.edit(e, del ? null : dialog.draft.value);
+        dialog.done = true;
+        self.review = null;
+        void self.refresh();
+      } catch (err) {
+        new import_obsidian4.Notice(errorText(err));
+      } finally {
+        dialog.busy = submit.disabled = false;
+        if (dialog.done) dialog.close();
+      }
+    });
+    submit.addClass(del ? "mod-warning" : "mod-cta");
+  }
+};
+
+// src/homepage-view.ts
 var VIEW_TYPE_HOMEPAGE = "fleeting-notes-homepage";
-var HomepageView = class extends import_obsidian3.ItemView {
+var HomepageView = class extends import_obsidian5.ItemView {
   constructor(leaf, noteManager, settings, onSaveSettings) {
     super(leaf);
     this.resizeObserver = null;
@@ -787,6 +1425,9 @@ var HomepageView = class extends import_obsidian3.ItemView {
     await this.refreshContent();
   }
   async onClose() {
+    var _a;
+    (_a = this.timeline) == null ? void 0 : _a.stop();
+    this.timeline = void 0;
     this._focusSeq++;
     if (this._openFileTimer) {
       window.clearTimeout(this._openFileTimer);
@@ -844,6 +1485,10 @@ var HomepageView = class extends import_obsidian3.ItemView {
       attr: { placeholder: tr("view.placeholder"), rows: "2" }
     });
     const composerFoot = composer.createDiv({ cls: "fn-composer-foot" });
+    if (this.noteManager instanceof Journal) {
+      this.timeline = new Timeline(this, this.noteManager, this.settings, () => this.refreshContent(), (r) => this.setDisplayRange(r));
+      this.timeline.mount(root, composerFoot, textArea);
+    }
     const submitBtn = composerFoot.createEl("button", { cls: "fn-submit-btn", attr: { type: "button" } });
     submitBtn.createSpan({ text: tr("view.submit") });
     const autoResize = () => {
@@ -880,7 +1525,9 @@ var HomepageView = class extends import_obsidian3.ItemView {
     return btn;
   }
   async setDisplayRange(range) {
-    if (this.settings.displayRange === range) return;
+    var _a;
+    if (range !== "all") (_a = this.timeline) == null ? void 0 : _a.reset();
+    if (this.settings.displayRange === range) return this.refreshContent();
     this.settings.displayRange = range;
     if (this.todayBadge) this.todayBadge.setAttribute("aria-pressed", String(range === "today"));
     if (this.weekBadge) this.weekBadge.setAttribute("aria-pressed", String(range === "week"));
@@ -893,6 +1540,7 @@ var HomepageView = class extends import_obsidian3.ItemView {
     }
   }
   async refreshContent() {
+    var _a, _b, _c;
     if (this.rendering) {
       this.pendingRefresh = true;
       return;
@@ -916,7 +1564,10 @@ var HomepageView = class extends import_obsidian3.ItemView {
       const daysFromMonday = now.getDay() === 0 ? 6 : now.getDay() - 1;
       weekStart.setDate(now.getDate() - daysFromMonday);
       const weekStartStr = `${weekStart.getFullYear()}-${String(weekStart.getMonth() + 1).padStart(2, "0")}-${String(weekStart.getDate()).padStart(2, "0")}`;
-      const weekCount = entries.filter((e) => e.date >= weekStartStr).length;
+      const sunday = new Date(weekStart);
+      sunday.setDate(sunday.getDate() + 6);
+      const weekEndStr = this.noteManager instanceof Journal ? this.noteManager.getTodayStr(sunday) : todayStr;
+      const weekCount = entries.filter((e) => e.date >= weekStartStr && e.date <= weekEndStr).length;
       if (this.weekBadge)
         this.weekBadge.setText(tr("view.badge.week", { n: weekCount }));
       const monthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
@@ -936,16 +1587,8 @@ var HomepageView = class extends import_obsidian3.ItemView {
         this.monthBadge.toggleClass("is-active", activeRange === "month");
         this.monthBadge.setAttribute("aria-pressed", String(activeRange === "month"));
       }
-      const filtered = entries.filter((e) => {
-        switch (this.settings.displayRange) {
-          case "today":
-            return e.date === todayStr;
-          case "week":
-            return e.date >= weekStartStr;
-          default:
-            return e.date.startsWith(monthStr);
-        }
-      });
+      const base = entries.filter((e) => activeRange === "all" || (activeRange === "today" ? e.date === todayStr : activeRange === "week" ? e.date >= weekStartStr && e.date <= weekEndStr : e.date.startsWith(monthStr)));
+      const filtered = this.timeline ? this.timeline.filter(entries, base) : base;
       if (this.listCount) {
         this.listCount.setText(`${filtered.length}`);
         this.listCount.toggleClass("fn-hidden", filtered.length === 0);
@@ -958,7 +1601,7 @@ var HomepageView = class extends import_obsidian3.ItemView {
       if (filtered.length === 0) {
         const empty = this.listEl.createDiv({ cls: "fn-empty" });
         const emptyIcon = empty.createDiv({ cls: "fn-empty-icon" });
-        (0, import_obsidian3.setIcon)(emptyIcon, "sparkles");
+        (0, import_obsidian5.setIcon)(emptyIcon, "sparkles");
         if (entries.length === 0) {
           empty.createDiv({ cls: "fn-empty-text", text: tr("view.empty.title") });
           empty.createDiv({ cls: "fn-empty-sub", text: tr("view.empty.sub") });
@@ -970,16 +1613,16 @@ var HomepageView = class extends import_obsidian3.ItemView {
         let lastDate = "";
         let dayBody = null;
         let animateFirst = this._animateNextTop;
-        for (const entry of filtered) {
+        for (const entry of (_b = (_a = this.timeline) == null ? void 0 : _a.page(filtered)) != null ? _b : filtered) {
           if (entry.date !== lastDate) {
-            const day = this.listEl.createDiv({ cls: "fn-day" });
-            const dayHead = day.createDiv({ cls: "fn-day-head" });
+            const day2 = this.listEl.createDiv({ cls: "fn-day" });
+            const dayHead = day2.createDiv({ cls: "fn-day-head" });
             const chip = dayHead.createSpan({ cls: "fn-day-chip" });
             const yesterday = new Date(now);
             yesterday.setDate(yesterday.getDate() - 1);
             const yesterdayStr = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, "0")}-${String(yesterday.getDate()).padStart(2, "0")}`;
             if (entry.date === todayStr) {
-              day.addClass("fn-day-current");
+              day2.addClass("fn-day-current");
               chip.createSpan({ cls: "fn-day-rel", text: tr("view.today") });
               chip.createSpan({ cls: "fn-day-date", text: entry.date });
             } else if (entry.date === yesterdayStr) {
@@ -989,18 +1632,19 @@ var HomepageView = class extends import_obsidian3.ItemView {
               chip.createSpan({ text: entry.date });
             }
             dayHead.createDiv({ cls: "fn-day-line" });
-            dayBody = day.createDiv({ cls: "fn-day-list" });
+            dayBody = day2.createDiv({ cls: "fn-day-list" });
             lastDate = entry.date;
           }
           if (!dayBody) continue;
           const item = dayBody.createDiv({ cls: animateFirst ? "fn-item fn-item-enter" : "fn-item" });
           animateFirst = false;
           const contentCol = item.createDiv({ cls: "fn-item-content-col" });
-          contentCol.createDiv({ cls: "fn-item-content", text: entry.content });
+          if (this.timeline) this.timeline.render(contentCol, entry);
+          else contentCol.createDiv({ cls: "fn-item-content", text: entry.content });
           const rightCol = item.createDiv({ cls: "fn-item-right-col" });
           rightCol.createSpan({ cls: "fn-item-time", text: entry.time });
           const goBtn = rightCol.createEl("button", { cls: "fn-goto-btn", attr: { type: "button" } });
-          (0, import_obsidian3.setIcon)(goBtn, "external-link");
+          (0, import_obsidian5.setIcon)(goBtn, "external-link");
           goBtn.setAttribute("aria-label", tr("view.goto"));
           goBtn.setAttribute("title", tr("view.goto"));
           goBtn.addEventListener("click", (e) => {
@@ -1008,6 +1652,7 @@ var HomepageView = class extends import_obsidian3.ItemView {
             void this.navigateToEntry(entry.filePath, entry.line, entry);
           });
         }
+        (_c = this.timeline) == null ? void 0 : _c.footer(this.listEl);
       }
     } catch (e) {
       console.error("FleetingNotes refreshContent failed:", e);
@@ -1029,20 +1674,20 @@ var HomepageView = class extends import_obsidian3.ItemView {
   async navigateToEntry(filePath, line, entry) {
     const gen = ++this._focusSeq;
     const file = this.app.vault.getAbstractFileByPath(filePath);
-    if (!(file instanceof import_obsidian3.TFile)) {
-      new import_obsidian3.Notice(tr("notice.fileMissing"));
+    if (!(file instanceof import_obsidian5.TFile)) {
+      new import_obsidian5.Notice(tr("notice.fileMissing"));
       return;
     }
     try {
       const resolved = await this.resolveEntryLine(file, line, entry);
       if (gen !== this._focusSeq) return;
       if (resolved < 0) {
-        new import_obsidian3.Notice(tr("notice.locateFailed"));
+        new import_obsidian5.Notice(tr("notice.locateFailed"));
       }
       const markdownLeaves = this.app.workspace.getLeavesOfType("markdown");
       let leaf = markdownLeaves.find((l) => {
         var _a;
-        return l.view instanceof import_obsidian3.MarkdownView && ((_a = l.view.file) == null ? void 0 : _a.path) === filePath;
+        return l.view instanceof import_obsidian5.MarkdownView && ((_a = l.view.file) == null ? void 0 : _a.path) === filePath;
       });
       if (!leaf) {
         leaf = this.app.workspace.getLeaf(false);
@@ -1051,12 +1696,12 @@ var HomepageView = class extends import_obsidian3.ItemView {
       await this.app.workspace.revealLeaf(leaf);
       if (gen !== this._focusSeq || resolved < 0) return;
       const view = leaf.view;
-      if (view instanceof import_obsidian3.MarkdownView) {
+      if (view instanceof import_obsidian5.MarkdownView) {
         await this.focusLineWhenReady(view, resolved, filePath, gen);
       }
     } catch (e) {
       console.error("FleetingNotes navigateToEntry failed:", e);
-      new import_obsidian3.Notice(tr("notice.openCurrentFailed", { msg: errorText(e) }));
+      new import_obsidian5.Notice(tr("notice.openCurrentFailed", { msg: errorText(e) }));
     }
   }
   async resolveEntryLine(file, line, entry) {
@@ -1104,6 +1749,7 @@ var HomepageView = class extends import_obsidian3.ItemView {
     return false;
   }
   async handleSubmit(textArea) {
+    var _a;
     if (this.submitLocked) return;
     const text = textArea.value.trim();
     if (!text) {
@@ -1120,13 +1766,20 @@ var HomepageView = class extends import_obsidian3.ItemView {
     if (this._autoResize) this._autoResize();
     let saved = false;
     try {
-      await this.noteManager.appendEntry(text);
-      saved = true;
+      if (this.timeline && this.noteManager instanceof Journal) {
+        const date = this.timeline.capture();
+        await this.noteManager.appendEntry(text, date);
+        saved = true;
+        (_a = this.timeline) == null ? void 0 : _a.saved(date);
+      } else {
+        await this.noteManager.appendEntry(text);
+        saved = true;
+      }
     } catch (e) {
       textArea.value = textArea.value ? `${text}
 ${textArea.value}` : text;
       if (this._autoResize) this._autoResize();
-      new import_obsidian3.Notice(tr("notice.saveFailed", { msg: errorText(e, tr("notice.retry")) }));
+      new import_obsidian5.Notice(tr("notice.saveFailed", { msg: errorText(e, tr("notice.retry")) }));
     } finally {
       this.submitLocked = false;
     }
@@ -1142,99 +1795,234 @@ ${textArea.value}` : text;
 };
 
 // src/settings.ts
-var import_obsidian4 = require("obsidian");
-var FleetingSettingTab = class extends import_obsidian4.PluginSettingTab {
+var import_obsidian6 = require("obsidian");
+var FleetingSettingTab = class extends import_obsidian6.PluginSettingTab {
   constructor(app, plugin) {
     super(app, plugin);
     this.plugin = plugin;
   }
   display() {
-    const { containerEl } = this;
-    containerEl.empty();
-    new import_obsidian4.Setting(containerEl).setName(tr("settings.heading")).setHeading();
-    new import_obsidian4.Setting(containerEl).setName(tr("settings.folder.name")).setDesc(tr("settings.folder.desc")).addText(
-      (text) => {
-        let invalidWarned = false;
-        text.setPlaceholder(tr("settings.folder.placeholder")).setValue(this.plugin.settings.storageFolder).onChange(async (value) => {
-          if (this.plugin.isInvalidFolder(value)) {
-            if (!invalidWarned) {
-              invalidWarned = true;
-              const cfgDir = this.app.vault.configDir;
-              new import_obsidian4.Notice(value.replace(/\\/g, "/").split("/").includes("..") ? tr("notice.folderDotDot") : tr("notice.folderReserved", { dir: cfgDir }));
-            }
-            return;
-          }
-          invalidWarned = false;
-          const sanitized = this.plugin.sanitizeFolder(value, false);
-          if (sanitized !== this.plugin.settings.storageFolder) {
-            this.plugin.settings.storageFolder = sanitized;
-            await this.plugin.saveSettings();
-          }
-        });
-        text.inputEl.addEventListener("blur", () => {
-          const raw = text.getValue();
-          if (this.plugin.isInvalidFolder(raw)) {
-            text.setValue(this.plugin.settings.storageFolder);
-            invalidWarned = false;
-            return;
-          }
-          const cleaned = this.plugin.sanitizeFolder(raw, false);
-          text.setValue(cleaned);
-          if (cleaned !== this.plugin.settings.storageFolder) {
-            this.plugin.settings.storageFolder = cleaned;
-            void this.plugin.saveSettings();
-          }
-        });
-        return text;
-      }
+    const p = this.plugin, old = p.settings, c = {
+      ...old,
+      template: old.template || defaults[old.filePeriod],
+      heading: old.heading || "## YYYY-MM-DD"
+    };
+    const root = this.containerEl;
+    root.empty();
+    new import_obsidian6.Setting(root).setName("Journal \xB7 " + tr("settings.heading")).setHeading();
+    const folder = new import_obsidian6.Setting(root).setName(tr("settings.folder.name")).setDesc(
+      L(
+        "\u4ED3\u5E93\u5185\u76F8\u5BF9\u8DEF\u5F84\uFF0C\u7559\u7A7A\u4E3A\u6839\u76EE\u5F55\u3002\u8BC6\u522B\u53EA\u8BFB\uFF0C\u4E0D\u4F1A\u8FC1\u79FB\u6587\u4EF6\u3002",
+        "Vault-relative path. Blank = root. Detection never moves files.",
+        "\u5EAB\u5167\u76F8\u5C0D\u8DEF\u5F91\uFF0C\u7559\u7A7A\u70BA\u6839\u76EE\u9304\u3002\u8FA8\u8B58\u4E0D\u79FB\u52D5\u6A94\u6848\u3002"
+      )
     );
-    new import_obsidian4.Setting(containerEl).setName(tr("settings.period.name")).setDesc(tr("settings.period.desc")).addDropdown(
-      (dropdown) => dropdown.addOption("month", tr("settings.period.month")).addOption("week", tr("settings.period.week")).addOption("year", tr("settings.period.year")).setValue(this.plugin.settings.filePeriod).onChange(async (value) => {
-        this.plugin.settings.filePeriod = value;
-        await this.plugin.saveSettings();
-      })
-    );
-    new import_obsidian4.Setting(containerEl).setName(tr("settings.range.name")).setDesc(tr("settings.range.desc")).addDropdown(
-      (dropdown) => dropdown.addOption("month", tr("settings.range.month")).addOption("week", tr("settings.range.week")).addOption("today", tr("settings.range.today")).setValue(this.plugin.settings.displayRange).onChange(async (value) => {
-        this.plugin.settings.displayRange = value;
-        await this.plugin.saveSettings();
-      })
-    );
-    new import_obsidian4.Setting(containerEl).setName(tr("settings.help.heading")).setHeading();
-    const help = containerEl.createDiv({ cls: "fleeting-help" });
-    help.createEl("p", { text: tr("settings.help.p1") });
-    help.createEl("p", { text: tr("settings.help.p2") });
-    new import_obsidian4.Setting(containerEl).setName(tr("settings.example.heading")).setHeading();
-    const codeBlock = help.createEl("pre", { cls: "fleeting-code-block" });
-    codeBlock.createEl("code", {
-      text: `## 2026-06-01
-
-- 13:40
-	${tr("settings.example.line1")}
-	${tr("settings.example.line2")}
-- 19:30
-	${tr("settings.example.evening")}
-
-## 2026-06-02
-
-- 08:15
-	${tr("settings.example.morning")}`
+    const list = root.createEl("datalist");
+    list.id = "fn-folders-" + Date.now();
+    for (const f of this.app.vault.getAllLoadedFiles())
+      if ("children" in f && f.path !== "/") list.createEl("option", { value: f.path });
+    const counts = /* @__PURE__ */ new Map();
+    for (const f of this.app.vault.getMarkdownFiles()) {
+      if (!infer(f.name)) continue;
+      const dir = f.path.slice(0, -f.name.length).replace(/\/$/, "");
+      counts.set(dir, 1 + (counts.get(dir) || 0));
+    }
+    let folderText, serial = 0;
+    folder.addText((t) => {
+      folderText = t;
+      t.inputEl.setAttribute("list", list.id);
+      t.setValue(c.storageFolder).onChange((v) => {
+        serial++;
+        results.empty();
+        c.storageFolder = v.trim().replace(/\\/g, "/").replace(/\/+$/, "");
+        preview();
+      });
     });
+    if (counts.size)
+      new import_obsidian6.Setting(root).setName(L("\u5019\u9009\u76EE\u5F55", "Candidate folders", "\u5019\u9078\u76EE\u9304")).setDesc(
+        L(
+          "\u6309\u65E5\u671F\u6587\u4EF6\u540D\u7EDF\u8BA1\uFF0C\u9009\u62E9\u540E\u70B9\u8BC6\u522B\u6838\u5BF9\u6B63\u6587\u683C\u5F0F\u3002",
+          "Based on filenames. Select a folder, then use Detect.",
+          "\u6309\u65E5\u671F\u6A94\u540D\u7D71\u8A08\uFF0C\u9078\u53D6\u5F8C\u9EDE\u8FA8\u8B58\u3002"
+        )
+      ).addDropdown((d) => {
+        d.addOption("", "\u2014");
+        for (const [path, n] of [...counts].sort((a, b) => b[1] - a[1]))
+          d.addOption("/" + path, `${path || "/"} (${n})`);
+        d.onChange((v) => {
+          if (v) {
+            serial++;
+            results.empty();
+            c.storageFolder = v.slice(1);
+            folderText.setValue(c.storageFolder);
+            preview();
+          }
+        });
+      });
+    const results = root.createDiv({ cls: "fn-results" });
+    folder.addButton(
+      (b) => b.setButtonText(L("\u8BC6\u522B", "Detect", "\u8FA8\u8B58")).onClick(async () => {
+        const seq = ++serial;
+        results.empty();
+        b.setDisabled(true);
+        try {
+          target(
+            { ...c, template: defaults[c.filePeriod], heading: "## YYYY-MM-DD" },
+            /* @__PURE__ */ new Date(),
+            this.app.vault.configDir
+          );
+          const groups = await p.noteManager.detect({ ...c });
+          if (seq !== serial) return;
+          if (!groups.length)
+            results.setText(
+              L(
+                "\u672A\u627E\u5230\u53EF\u8BC6\u522B\u7684\u8BB0\u5F55\uFF0C\u53EF\u624B\u52A8\u8BBE\u7F6E\u3002",
+                "No matching entries. Configure manually.",
+                "\u6C92\u6709\u7B26\u5408\u7684\u8A18\u9304\uFF0C\u53EF\u624B\u52D5\u8A2D\u5B9A\u3002"
+              )
+            );
+          for (const g of groups) {
+            new import_obsidian6.Setting(results).setName(g.template + ".md").setDesc(
+              `${g.files} ${L("\u4EFD\u6587\u4EF6", "files", "\u4EFD\u6A94\u6848")} \xB7 ${g.count} ${L("\u6761\u8BB0\u5F55", "entries", "\u7B46\u8A18\u9304")} \xB7 ${g.heading}`
+            ).addButton(
+              (x) => x.setButtonText(L("\u586B\u5165", "Use", "\u586B\u5165")).onClick(() => {
+                for (const k of ["filePeriod", "template", "heading", "seconds", "layout"]) {
+                  c[k] = g[k];
+                  inputs[k].setValue(String(g[k]));
+                }
+                preview();
+              })
+            );
+          }
+        } catch (e) {
+          new import_obsidian6.Notice(errorText(e));
+        } finally {
+          b.setDisabled(false);
+        }
+      })
+    );
+    const inputs = {};
+    const select = (k, title, options) => new import_obsidian6.Setting(root).setName(title).addDropdown((el) => {
+      var _a;
+      inputs[k] = el;
+      el.addOptions(options).setValue(String((_a = c[k]) != null ? _a : false)).onChange((v) => {
+        c[k] = k === "seconds" ? v === "true" : v;
+        if (k === "filePeriod") {
+          c.template = defaults[v];
+          inputs.template.setValue(c.template);
+        }
+        preview();
+      });
+    });
+    select("filePeriod", tr("settings.period.name"), {
+      day: L("\u6309\u65E5", "Daily"),
+      week: tr("settings.period.week"),
+      month: tr("settings.period.month"),
+      year: tr("settings.period.year")
+    });
+    const text = (k, title, desc) => new import_obsidian6.Setting(root).setName(title).setDesc(desc).addText((t) => {
+      inputs[k] = t;
+      t.setValue(c[k]).onChange((v) => {
+        c[k] = v.trim();
+        preview();
+      });
+    });
+    text(
+      "template",
+      L("\u6587\u4EF6\u540D\u6A21\u677F", "File template", "\u6A94\u540D\u7BC4\u672C"),
+      L(
+        "\u4E0D\u542B .md\uFF0C\u53EF\u7528 / \u5206\u5C42\u3002\u793A\u4F8B\uFF1A",
+        "Omit .md; use / for subfolders. Examples: ",
+        "\u4E0D\u542B .md\uFF0C\u53EF\u7528 / \u5206\u5C64\u3002\u7BC4\u4F8B\uFF1A"
+      ) + " YYYY-MM\u6708\u590D\u76D8 \xB7 YYYY/\u7B14\u8BB0-YYYY \xB7 GGGG-[W]WW"
+    );
+    text(
+      "heading",
+      L("\u65E5\u671F\u6807\u9898", "Date heading", "\u65E5\u671F\u6A19\u984C"),
+      "## YYYY-MM-DD \xB7 ### YYYY/MM/DD \xB7 ## YYYY\u5E74MM\u6708DD\u65E5"
+    );
+    select("layout", L("\u6B63\u6587\u683C\u5F0F", "Entry style"), {
+      spaces: L("\u6362\u884C \xB7 \u56DB\u7A7A\u683C", "Four spaces", "\u63DB\u884C \xB7 \u56DB\u7A7A\u683C"),
+      tab: L("\u6362\u884C \xB7 Tab", "Tab", "\u63DB\u884C \xB7 Tab"),
+      inline: L("\u65F6\u95F4\u540C\u884C", "Inline", "\u6642\u9593\u540C\u884C")
+    });
+    select("seconds", L("\u65F6\u95F4", "Time", "\u6642\u9593"), { false: "HH:mm", true: "HH:mm:ss" });
+    select("displayRange", tr("settings.range.name"), {
+      all: L("\u5168\u90E8", "All"),
+      today: tr("settings.range.today"),
+      week: tr("settings.range.week"),
+      month: tr("settings.range.month")
+    });
+    const box = root.createEl("pre", { cls: "fn-preview" });
+    const action = new import_obsidian6.Setting(root).setName(L("\u786E\u8BA4\u5199\u5165\u4F4D\u7F6E", "Confirm destination", "\u78BA\u8A8D\u5BEB\u5165\u4F4D\u7F6E")).setDesc(
+      L(
+        "\u4FDD\u5B58\u524D\u4E0D\u751F\u6548\u3002\u5207\u6362\u5468\u671F\u4FDD\u7559\u540C\u76EE\u5F55\u65E7\u8BB0\u5F55\uFF0C\u4E0D\u79FB\u52A8\u539F\u6587\u3002",
+        "Apply to save. Changing periods leaves old files in place.",
+        "\u5132\u5B58\u5F8C\u751F\u6548\u3002\u5207\u63DB\u9031\u671F\u4E0D\u79FB\u52D5\u539F\u6587\u3002"
+      )
+    );
+    function preview() {
+      try {
+        if (!c.template || !c.heading)
+          throw Error(L("\u8BF7\u586B\u5B8C\u6574\u6A21\u677F", "Complete the templates", "\u8ACB\u586B\u5B8C\u6574\u7BC4\u672C"));
+        const now = /* @__PURE__ */ new Date(), path = target(c, now, p.app.vault.configDir);
+        box.setText(path + "\n\n" + append("", path, c, now, tr("settings.example.line1")));
+        return true;
+      } catch (e) {
+        box.setText(errorText(e));
+        return false;
+      }
+    }
+    action.addButton(
+      (btn) => btn.setCta().setButtonText(L("\u4FDD\u5B58\u8BBE\u7F6E", "Apply", "\u5132\u5B58\u8A2D\u5B9A")).onClick(async () => {
+        if (!preview()) return;
+        btn.setDisabled(true);
+        try {
+          const history = c.storageFolder === old.storageFolder ? [.../* @__PURE__ */ new Set([...old.history || [], old.template || defaults[old.filePeriod]])] : [];
+          await p.commit({ ...c, history, configured: true });
+          new import_obsidian6.Notice(L("\u5DF2\u4FDD\u5B58", "Saved", "\u5DF2\u5132\u5B58"));
+          this.display();
+        } catch (e) {
+          new import_obsidian6.Notice(errorText(e));
+        } finally {
+          btn.setDisabled(false);
+        }
+      })
+    );
+    preview();
   }
 };
 
 // src/main.ts
-var FleetingNotesPlugin = class extends import_obsidian5.Plugin {
+var FleetingNotesPlugin = class extends import_obsidian7.Plugin {
   constructor() {
     super(...arguments);
     this.settings = DEFAULT_SETTINGS;
+    this.saves = Promise.resolve();
+    this.invalidStorage = false;
+  }
+  async commit(config) {
+    target(config, /* @__PURE__ */ new Date(), this.app.vault.configDir);
+    const m = this.noteManager;
+    if (m.busy && !this.invalidStorage) throw Error("Busy");
+    m.busy = true;
+    try {
+      await this.saves;
+      await this.saveData(config);
+      Object.assign(this.settings, config);
+      this.invalidStorage = false;
+      m.clear();
+      this.scheduleRefresh(0);
+    } finally {
+      m.busy = this.invalidStorage;
+    }
   }
   async onload() {
     initLanguage();
     await this.loadSettings();
-    this.noteManager = new NoteManager(this.app, this.settings, () => {
-      void this.saveSettings();
-    });
+    this.noteManager = new Journal(this.app, this.settings);
+    this.noteManager.busy = this.invalidStorage;
+    if (this.invalidStorage) new import_obsidian7.Notice(tr("notice.saveSettingsFailed"));
     this.registerView(
       VIEW_TYPE_HOMEPAGE,
       (leaf) => new HomepageView(leaf, this.noteManager, this.settings, () => this.saveSettings())
@@ -1265,13 +2053,13 @@ var FleetingNotesPlugin = class extends import_obsidian5.Plugin {
     );
     this.registerEvent(
       this.app.vault.on("modify", (file) => {
-        if (file instanceof import_obsidian5.TFile && this.noteManager.consumeSelfWrite(file.path)) return;
+        if (file instanceof import_obsidian7.TFile && this.noteManager.consumeSelfWrite(file.path)) return;
         if (this.isRelevantArchiveFile(file)) this.scheduleRefresh(300);
       })
     );
     this.registerEvent(
       this.app.vault.on("create", (file) => {
-        if (file instanceof import_obsidian5.TFile && this.noteManager.consumeSelfWrite(file.path)) return;
+        if (file instanceof import_obsidian7.TFile && this.noteManager.consumeSelfWrite(file.path)) return;
         if (this.isRelevantArchiveFile(file, true)) this.scheduleRefresh(200);
       })
     );
@@ -1308,17 +2096,12 @@ var FleetingNotesPlugin = class extends import_obsidian5.Plugin {
     }, delay);
   }
   isRelevantArchiveFile(file, invalidateCache = false) {
-    if (!(file instanceof import_obsidian5.TFile)) return false;
+    if (!(file instanceof import_obsidian7.TFile)) return false;
     const folder = this.settings.storageFolder;
     if (folder && !file.path.startsWith(folder + "/")) return false;
-    const capturedId = this.noteManager.matchArchiveName(file.name);
-    if (!capturedId) return false;
-    if (invalidateCache) {
-      this.noteManager.invalidateFilePathCache();
-    }
-    const relevant = new Set(this.noteManager.getRecentPeriodIds(/* @__PURE__ */ new Date(), this.settings.filePeriod));
-    relevant.add(this.noteManager.getCurrentPeriodId());
-    return relevant.has(capturedId);
+    if (file.extension !== "md") return false;
+    this.noteManager.clear(file.path);
+    return true;
   }
   handleFileRename(file, oldPath) {
     const folder = this.settings.storageFolder;
@@ -1330,7 +2113,7 @@ var FleetingNotesPlugin = class extends import_obsidian5.Plugin {
       return false;
     };
     if (!affected(file == null ? void 0 : file.path) && !affected(oldPath)) return;
-    this.noteManager.invalidateFilePathCache();
+    this.noteManager.clear();
     this.scheduleRefresh(200);
   }
   onunload() {
@@ -1338,15 +2121,7 @@ var FleetingNotesPlugin = class extends import_obsidian5.Plugin {
       window.clearTimeout(this._refreshTimer);
       this._refreshTimer = null;
     }
-    if (this._saveTimer) {
-      window.clearTimeout(this._saveTimer);
-      this._saveTimer = null;
-      const resolvers = this._saveResolvers || [];
-      this._saveResolvers = [];
-      void this.saveData(this.settings).catch((e) => console.error("FleetingNotes saveData on unload failed:", e)).finally(() => {
-        for (const r of resolvers) r();
-      });
-    }
+    if (this.noteManager) this.noteManager.closed = true;
   }
   isInvalidFolder(raw) {
     const parts = String(raw || "").trim().replace(/\\/g, "/").split("/").filter(Boolean);
@@ -1361,7 +2136,7 @@ var FleetingNotesPlugin = class extends import_obsidian5.Plugin {
       if (notify) {
         const parts = String(raw).replace(/\\/g, "/").split("/");
         const dir = String(this.app && this.app.vault && this.app.vault.configDir || "");
-        new import_obsidian5.Notice(parts.includes("..") ? tr("notice.folderDotDot") : tr("notice.folderReserved", { dir }));
+        new import_obsidian7.Notice(parts.includes("..") ? tr("notice.folderDotDot") : tr("notice.folderReserved", { dir }));
       }
       return "";
     }
@@ -1370,11 +2145,15 @@ var FleetingNotesPlugin = class extends import_obsidian5.Plugin {
   async loadSettings() {
     const data = await this.loadData() || {};
     this.settings = Object.assign({}, DEFAULT_SETTINGS, data);
-    if (this.settings.storageFolder) {
-      this.settings.storageFolder = this.isInvalidFolder(this.settings.storageFolder) ? "" : this.sanitizeFolder(this.settings.storageFolder, false);
+    if (!data.displayRange) this.settings.displayRange = "all";
+    if (!data.layout) this.settings.layout = data.filePeriod ? "tab" : "spaces";
+    if (!Array.isArray(this.settings.history)) this.settings.history = [];
+    try {
+      target(this.settings, /* @__PURE__ */ new Date(), this.app.vault.configDir);
+    } catch (e) {
+      this.invalidStorage = true;
     }
-    if (!["month", "week", "year"].includes(this.settings.filePeriod)) this.settings.filePeriod = DEFAULT_SETTINGS.filePeriod;
-    if (!["month", "week", "today"].includes(this.settings.displayRange)) this.settings.displayRange = DEFAULT_SETTINGS.displayRange;
+    if (!["month", "week", "today", "all"].includes(this.settings.displayRange)) this.settings.displayRange = DEFAULT_SETTINGS.displayRange;
     if (!Array.isArray(this.settings.acceptedFallbackNames)) {
       this.settings.acceptedFallbackNames = [];
     } else {
@@ -1382,31 +2161,15 @@ var FleetingNotesPlugin = class extends import_obsidian5.Plugin {
     }
   }
   async saveSettings() {
-    this.noteManager.updateSettings(this.settings);
-    this.scheduleRefresh(0);
-    if (this._saveTimer) {
-      window.clearTimeout(this._saveTimer);
-    }
-    this._saveResolvers = this._saveResolvers || [];
-    return new Promise((resolve) => {
-      this._saveResolvers.push(resolve);
-      this._saveTimer = window.setTimeout(() => {
-        this._saveTimer = null;
-        const resolvers = this._saveResolvers;
-        this._saveResolvers = [];
-        void (async () => {
-          try {
-            await this.saveData(this.settings);
-          } catch (e) {
-            console.error("FleetingNotes saveData failed:", e);
-            new import_obsidian5.Notice(tr("notice.saveSettingsFailed"));
-          }
-          for (const r of resolvers) r();
-        })();
-      }, 300);
+    if (this.noteManager.busy) return;
+    const next = { ...this.settings };
+    this.saves = this.saves.then(() => this.saveData(next)).catch(() => {
+      new import_obsidian7.Notice(tr("notice.saveSettingsFailed"));
     });
+    return this.saves;
   }
   async activateHomepage() {
+    var _a;
     const leaves = this.app.workspace.getLeavesOfType(VIEW_TYPE_HOMEPAGE);
     let leaf;
     if (leaves.length > 0) {
@@ -1418,6 +2181,7 @@ var FleetingNotesPlugin = class extends import_obsidian5.Plugin {
     await this.app.workspace.revealLeaf(leaf);
     if (leaf.view instanceof HomepageView) {
       await leaf.view.refresh();
+      (_a = leaf.view.timeline) == null ? void 0 : _a.focus();
     }
   }
   async openCurrentFile() {
@@ -1428,7 +2192,7 @@ var FleetingNotesPlugin = class extends import_obsidian5.Plugin {
       await this.app.workspace.revealLeaf(leaf);
     } catch (e) {
       console.error("FleetingNotes openCurrentFile failed:", e);
-      new import_obsidian5.Notice(tr("notice.openCurrentFailed", { msg: errorText(e) }));
+      new import_obsidian7.Notice(tr("notice.openCurrentFailed", { msg: errorText(e) }));
     }
   }
 };

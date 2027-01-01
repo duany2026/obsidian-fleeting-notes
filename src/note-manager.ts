@@ -47,7 +47,7 @@ function fenceInListItem(lines: string[], openIdx: number, start: number, fenceI
   return false;
 }
 
-function fenceMask(lines: string[]) {
+export function fenceMask(lines: string[]) {
   const fmEnd = frontmatterEnd(lines);
   if (fmEnd === -1 && isFrontmatterOpener(lines[0])) {
     // 未闭合属性区整体视为属性区，防止 YAML 内的示例标题/时间行被当成闪念。
@@ -172,9 +172,9 @@ export class NoteManager {
     this._selfWriteExpiries.delete(path);
     return exp > nowMs;
   }
-  enqueueWrite(task) {
+  enqueueWrite<T>(task: () => Promise<T>): Promise<T> {
     const run = this.writeQueue.then(task, task);
-    this.writeQueue = run.catch(() => {});
+    this.writeQueue = run.then(() => {}, () => {});
     return run;
   }
   updateSettings(settings) {

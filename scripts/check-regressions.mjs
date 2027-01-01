@@ -160,7 +160,7 @@ console.log("解析与归档写入回归：");
   });
   await nm.appendEntry("新想法");
   const out = contents.get(`${THIS_MONTH}.md`);
-  assert.equal(out.match(/##\s+\d{4}-12-\d{2}/g).length, 1, "标题计数");
+  assert.equal(out.split(/\r?\n/).filter(line => line.trim().replace(/\s+/g,' ') === `## ${TODAY}`).length, 1, "标题计数");
   await ok(out.includes("早上") && out.includes("新想法"), "多空格/前导空格的今天标题不产生重复分区，且 CRLF 保持");
 
   const entries = [];
