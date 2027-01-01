@@ -53,6 +53,8 @@
 
 ## 安装
 
+**社区插件商店（推荐）**：打开 Obsidian「设置 → 第三方插件 → 浏览」，搜索 **Fleeting Notes Capture**，点击「安装」并启用。后续可在「第三方插件」中检查更新。
+
 **手动安装**：从 [GitHub Releases](https://github.com/duany2026/obsidian-fleeting-notes/releases/latest) 下载 `main.js`、`manifest.json`、`styles.css`，直接放入库内的 `.obsidian/plugins/fleeting-notes-capture/`，重启 Obsidian 后启用 **Fleeting Notes Capture**。请下载三个独立附件，不要用 GitHub 自动生成的源码压缩包。
 
 **升级**：先备份笔记和设置。手动升级时停用插件，仅替换以上三个文件，保留 `data.json`。

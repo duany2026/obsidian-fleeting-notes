@@ -34,6 +34,8 @@ Set the ribbon to Home or Quick capture, choose cards or a compact list, and sor
 
 ## Installation
 
+**Community plugins (recommended):** In Obsidian, go to Settings → Community plugins → Browse. Search for **Fleeting Notes Capture**, then install and enable it. To check for updates, return to Community plugins.
+
 For manual installation, download `main.js`, `manifest.json` and `styles.css` from [Releases](https://github.com/duany2026/obsidian-fleeting-notes/releases/latest). Place them directly in `.obsidian/plugins/fleeting-notes-capture/` inside your vault. Restart Obsidian and enable **Fleeting Notes Capture**. Back up notes and settings first. For manual upgrades, disable the plugin, replace only those three files and keep `data.json`.
 
 ## Privacy and permissions
