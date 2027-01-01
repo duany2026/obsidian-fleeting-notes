@@ -1801,37 +1801,60 @@ var FleetingSettingTab = class extends import_obsidian6.PluginSettingTab {
     super(app, plugin);
     this.plugin = plugin;
   }
+  getSettingDefinitions() {
+    const p = this.plugin;
+    return [
+      { name: tr("settings.range.name"), render: (row) => {
+        row.addDropdown((d) => {
+          d.addOptions({ all: L("\u5168\u90E8", "All"), today: tr("settings.range.today"), week: tr("settings.range.week"), month: tr("settings.range.month") }).setValue(p.settings.displayRange).onChange(async (v) => {
+            d.setDisabled(true);
+            try {
+              await p.saveRange(v);
+            } catch (e) {
+              d.setValue(p.settings.displayRange);
+              new import_obsidian6.Notice(errorText(e));
+            } finally {
+              d.setDisabled(false);
+            }
+          });
+        });
+      } },
+      { name: L("\u6570\u636E\u4E0E\u5B58\u50A8", "Data and storage", "\u8CC7\u6599\u8207\u5132\u5B58"), render: (row) => {
+        row.settingEl.addClass("fn-destination");
+        const refresh = () => {
+          try {
+            const path = target(p.settings, /* @__PURE__ */ new Date(), p.app.vault.configDir);
+            row.setDesc(p.settings.configured ? path : L("\u5F85\u914D\u7F6E", "Not configured", "\u5F85\u8A2D\u5B9A") + ": " + path);
+          } catch (e) {
+            row.setDesc(errorText(e));
+          }
+        };
+        refresh();
+        row.addButton((btn) => btn.setButtonText(L("\u66F4\u6539", "Change", "\u8B8A\u66F4")).onClick(() => {
+          const modal = new class extends import_obsidian6.Modal {
+            close() {
+              if (!this.contentEl.inert) super.close();
+            }
+            onClose() {
+              this.contentEl.empty();
+            }
+          }(this.app);
+          modal.titleEl.setText(L("\u914D\u7F6E Journal", "Configure Journal", "\u8A2D\u5B9A Journal"));
+          modal.contentEl.addClass("fn-config");
+          modal.onOpen = () => this.storage(modal, refresh);
+          modal.open();
+        }));
+      } }
+    ];
+  }
   display() {
-    const p = this.plugin, old = p.settings, c = {
-      ...old,
-      template: old.template || defaults[old.filePeriod],
-      heading: old.heading || "## YYYY-MM-DD"
-    };
     this.containerEl.empty();
-    const page = this.containerEl.createDiv("fn-preferences");
-    new import_obsidian6.Setting(page).setName(tr("settings.range.name")).addDropdown((d) => {
-      d.addOptions({ all: L("\u5168\u90E8", "All"), today: tr("settings.range.today"), week: tr("settings.range.week"), month: tr("settings.range.month") }).setValue(old.displayRange).onChange(async (v) => {
-        d.setDisabled(true);
-        try {
-          await p.saveRange(v);
-        } catch (e) {
-          d.setValue(p.settings.displayRange);
-          new import_obsidian6.Notice(errorText(e));
-        } finally {
-          d.setDisabled(false);
-        }
-      });
-    });
-    const root = page.createEl("details");
-    const summary = root.createEl("summary", { text: L("\u6570\u636E\u4E0E\u5B58\u50A8", "Data and storage", "\u8CC7\u6599\u8207\u5132\u5B58") + " \xB7 Journal" });
-    const current = summary.createDiv("pref-path");
-    try {
-      current.setText(target(old, /* @__PURE__ */ new Date(), p.app.vault.configDir));
-      root.open = !old.configured || !!old.storageFolder && !p.app.vault.getFolderByPath(old.storageFolder);
-    } catch (e) {
-      current.setText(errorText(e));
-      root.open = true;
-    }
+    for (const def of this.getSettingDefinitions()) def.render(new import_obsidian6.Setting(this.containerEl).setName(def.name));
+  }
+  storage(modal, refresh) {
+    const root = modal.contentEl;
+    const p = this.plugin, old = p.settings;
+    const c = { ...old, template: old.template || defaults[old.filePeriod], heading: old.heading || "## YYYY-MM-DD" };
     const folder = new import_obsidian6.Setting(root).setName(tr("settings.folder.name")).setDesc(
       L(
         "\u4ED3\u5E93\u5185\u76F8\u5BF9\u8DEF\u5F84\uFF0C\u7559\u7A7A\u4E3A\u6839\u76EE\u5F55\u3002\u8BC6\u522B\u53EA\u8BFB\uFF0C\u4E0D\u4F1A\u8FC1\u79FB\u6587\u4EF6\u3002",
@@ -1970,13 +1993,14 @@ var FleetingSettingTab = class extends import_obsidian6.PluginSettingTab {
     });
     select("seconds", L("\u65F6\u95F4", "Time", "\u6642\u9593"), { false: "HH:mm", true: "HH:mm:ss" });
     const box = root.createEl("pre", { cls: "fn-preview" });
-    const action = new import_obsidian6.Setting(root).setName(L("\u786E\u8BA4\u5199\u5165\u4F4D\u7F6E", "Confirm destination", "\u78BA\u8A8D\u5BEB\u5165\u4F4D\u7F6E")).setDesc(
+    new import_obsidian6.Setting(root).setName(L("\u786E\u8BA4\u5199\u5165\u4F4D\u7F6E", "Confirm destination", "\u78BA\u8A8D\u5BEB\u5165\u4F4D\u7F6E")).setDesc(
       L(
         "\u4FDD\u5B58\u524D\u4E0D\u751F\u6548\u3002\u5207\u6362\u5468\u671F\u4FDD\u7559\u540C\u76EE\u5F55\u65E7\u8BB0\u5F55\uFF0C\u4E0D\u79FB\u52A8\u539F\u6587\u3002",
         "Apply to save. Changing periods leaves old files in place.",
         "\u5132\u5B58\u5F8C\u751F\u6548\u3002\u5207\u63DB\u9031\u671F\u4E0D\u79FB\u52D5\u539F\u6587\u3002"
       )
     );
+    const action = new import_obsidian6.Setting(root);
     function preview() {
       try {
         if (!c.template || !c.heading)
@@ -1989,9 +2013,9 @@ var FleetingSettingTab = class extends import_obsidian6.PluginSettingTab {
         return false;
       }
     }
-    action.addButton((b) => b.setButtonText(L("\u653E\u5F03\u66F4\u6539", "Discard changes", "\u653E\u68C4\u8B8A\u66F4")).onClick(() => this.display()));
+    action.addButton((b) => b.setButtonText(L("\u53D6\u6D88", "Cancel", "\u53D6\u6D88")).onClick(() => modal.close()));
     action.addButton(
-      (btn) => btn.setCta().setButtonText(L("\u786E\u8BA4\u5E94\u7528", "Apply changes", "\u78BA\u8A8D\u5957\u7528")).onClick(async () => {
+      (btn) => btn.setCta().setButtonText(L("\u4FDD\u5B58", "Save", "\u5132\u5B58")).onClick(async () => {
         if (root.inert || !preview()) return;
         root.inert = true;
         serial++;
@@ -2000,7 +2024,9 @@ var FleetingSettingTab = class extends import_obsidian6.PluginSettingTab {
           const history = c.storageFolder === old.storageFolder ? [.../* @__PURE__ */ new Set([...old.history || [], old.template || defaults[old.filePeriod]])] : [];
           await p.commit({ ...c, history, configured: true });
           new import_obsidian6.Notice(L("\u5DF2\u4FDD\u5B58", "Saved", "\u5DF2\u5132\u5B58"));
-          if (root.isConnected) this.display();
+          root.inert = false;
+          modal.close();
+          refresh();
         } catch (e) {
           new import_obsidian6.Notice(errorText(e));
         } finally {

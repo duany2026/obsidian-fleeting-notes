@@ -139,6 +139,7 @@ const built = buildSync({
 const controls = [];
 class Setting {
   constructor() {
+    this.settingEl = { addClass() {} };
     controls.push(this);
   }
   setName(n) {
@@ -216,6 +217,11 @@ new Function("module", "require", built)(mock, () => ({
   Plugin: class {},
   ItemView: class {},
   PluginSettingTab: Tab,
+  Modal: class extends Tab {
+    constructor(app) { super(app); this.titleEl = this.contentEl = this.containerEl; this.contentEl.addClass = () => {}; }
+    open() { this.onOpen(); }
+    close() { this.contentEl.isConnected = false; }
+  },
   Setting,
   Notice: class {},
   getLanguage: () => "zh-CN",
@@ -240,6 +246,8 @@ globalThis.window = { setInterval() {} };
 await plugin.onload();
 plugin.tab.display();
 assert.equal(plugin.settings.template, original.template);
+assert.equal(controls.length, 2);
+await controls[1].click();
 const detect = controls.find((x) => x.label === "识别" || x.label === "Detect");
 await detect.click();
 assert(controls.some((x) => x.name === "YYYY-MM月复盘.md"));

@@ -1,4 +1,4 @@
-import { App, Notice, PluginSettingTab, Setting } from "obsidian";
+import { App, Modal, Notice, PluginSettingTab, Setting } from "obsidian";
 import type Plugin from "./main";
 import { L, defaults, target, append, infer } from "./journal";
 import { tr, errorText } from "./i18n";
@@ -9,32 +9,50 @@ export class FleetingSettingTab extends PluginSettingTab {
   ) {
     super(app, plugin);
   }
-  display() {
-    const p = this.plugin,
-      old = p.settings,
-      c = {
-        ...old,
-        template: old.template || defaults[old.filePeriod],
-        heading: old.heading || "## YYYY-MM-DD",
-      };
-    this.containerEl.empty();
-    const page = this.containerEl.createDiv("fn-preferences");
-    new Setting(page).setName(tr("settings.range.name")).addDropdown(d => {
-      d.addOptions({all:L("全部","All"), today:tr("settings.range.today"), week:tr("settings.range.week"), month:tr("settings.range.month")})
-        .setValue(old.displayRange).onChange(async v => {
-          d.setDisabled(true);
-          try { await p.saveRange(v as typeof old.displayRange); }
-          catch(e) { d.setValue(p.settings.displayRange); new Notice(errorText(e)); }
-          finally { d.setDisabled(false); }
+  getSettingDefinitions() {
+    const p = this.plugin;
+    return [
+      { name: tr("settings.range.name"), render: (row: Setting) => {
+        row.addDropdown(d => {
+          d.addOptions({all:L("全部","All"), today:tr("settings.range.today"), week:tr("settings.range.week"), month:tr("settings.range.month")})
+            .setValue(p.settings.displayRange).onChange(async v => {
+              d.setDisabled(true);
+              try { await p.saveRange(v as typeof p.settings.displayRange); }
+              catch(e) { d.setValue(p.settings.displayRange); new Notice(errorText(e)); }
+              finally { d.setDisabled(false); }
+            });
         });
-    });
-    const root = page.createEl("details");
-    const summary = root.createEl("summary", {text:L("数据与存储","Data and storage","資料與儲存") + " · Journal"});
-    const current = summary.createDiv("pref-path");
-    try {
-      current.setText(target(old,new Date(),p.app.vault.configDir));
-      root.open = !old.configured || (!!old.storageFolder && !p.app.vault.getFolderByPath(old.storageFolder));
-    } catch(e) { current.setText(errorText(e)); root.open = true; }
+      }},
+      { name: L("数据与存储","Data and storage","資料與儲存"), render: (row: Setting) => {
+        row.settingEl.addClass("fn-destination");
+        const refresh = () => {
+          try {
+            const path = target(p.settings, new Date(), p.app.vault.configDir);
+            row.setDesc(p.settings.configured ? path : L("待配置","Not configured","待設定") + ": " + path);
+          } catch(e) { row.setDesc(errorText(e)); }
+        };
+        refresh();
+        row.addButton(btn => btn.setButtonText(L("更改","Change","變更")).onClick(() => {
+          const modal = new (class extends Modal {
+            close() { if (!this.contentEl.inert) super.close(); }
+            onClose() { this.contentEl.empty(); }
+          })(this.app);
+          modal.titleEl.setText(L("配置 Journal","Configure Journal","設定 Journal"));
+          modal.contentEl.addClass("fn-config");
+          modal.onOpen = () => this.storage(modal, refresh);
+          modal.open();
+        }));
+      }},
+    ];
+  }
+  display() {
+    this.containerEl.empty();
+    for (const def of this.getSettingDefinitions()) def.render(new Setting(this.containerEl).setName(def.name));
+  }
+  private storage(modal: Modal, refresh: () => void) {
+    const root = modal.contentEl;
+    const p = this.plugin, old = p.settings;
+    const c = { ...old, template:old.template || defaults[old.filePeriod], heading:old.heading || "## YYYY-MM-DD" };
     const folder = new Setting(root)
       .setName(tr("settings.folder.name"))
       .setDesc(
@@ -188,7 +206,7 @@ export class FleetingSettingTab extends PluginSettingTab {
     });
     select("seconds", L("时间", "Time", "時間"), { false: "HH:mm", true: "HH:mm:ss" });
     const box = root.createEl("pre", { cls: "fn-preview" });
-    const action = new Setting(root)
+    new Setting(root)
       .setName(L("确认写入位置", "Confirm destination", "確認寫入位置"))
       .setDesc(
         L(
@@ -197,6 +215,7 @@ export class FleetingSettingTab extends PluginSettingTab {
           "儲存後生效。切換週期不移動原文。",
         ),
       );
+    const action = new Setting(root);
     function preview() {
       try {
         if (!c.template || !c.heading)
@@ -210,11 +229,11 @@ export class FleetingSettingTab extends PluginSettingTab {
         return false;
       }
     }
-    action.addButton(b => b.setButtonText(L("放弃更改","Discard changes","放棄變更")).onClick(() => this.display()));
+    action.addButton(b => b.setButtonText(L("取消","Cancel","取消")).onClick(() => modal.close()));
     action.addButton((btn) =>
       btn
         .setCta()
-        .setButtonText(L("确认应用", "Apply changes", "確認套用"))
+        .setButtonText(L("保存", "Save", "儲存"))
         .onClick(async () => {
           if (root.inert || !preview()) return;
           root.inert = true;
@@ -227,7 +246,9 @@ export class FleetingSettingTab extends PluginSettingTab {
                 : [];
             await p.commit({ ...c, history, configured: true });
             new Notice(L("已保存", "Saved", "已儲存"));
-            if (root.isConnected) this.display();
+            root.inert = false;
+            modal.close();
+            refresh();
           } catch (e) {
             new Notice(errorText(e));
           } finally {
