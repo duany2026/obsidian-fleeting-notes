@@ -1,118 +1,80 @@
-# Fleeting Notes Capture
+# 闪念笔记 · Fleeting Notes Capture
 
-An Obsidian plugin for capturing fleeting ideas from a home panel and archiving them into daily, weekly, monthly, or yearly Markdown files. Entries are grouped by date, recent notes show on the home view, and it works on mobile.
+随手写下一条想法，按日期和时间存进 Markdown。可以继续使用符合格式的 Thino Journal 文件，在时间流中搜索、回顾和原地编辑。
 
-- **Quick capture** — type in the home panel, then click Send or press `Ctrl+Enter` (desktop).
-- **Automatic archiving** — entries are written into one Markdown file per day, week, month, or year, grouped by date and ordered by time.
-- **Flexible period** — archive daily (`2026-06-01.md`), monthly (`2026-06.md`), weekly (`2026-W23.md`), or yearly (`2026.md`).
-- **Recent entries** — the home view lists this month / week / today, with count badges.
-- **Jump to source** — click the arrow on an entry to open the archive file at that exact line. Renamed archive files are still recognized.
-- **Robust parsing** — date headings with notes (e.g. `## 2026-06-01 meeting`) are still appended and parsed correctly.
-- **Mobile ready** — `isDesktopOnly: false`, with a layout adapted for phones.
-- **UI languages** — follows Obsidian's language setting: Simplified Chinese, Traditional Chinese, or English; anything else falls back to English. No separate setting.
-- **Archive format is language-neutral** (`2026-06.md`, `## 2026-06-01`, `- 13:40`), so switching the interface language never affects existing notes.
+[English](./README_EN.md) · [安装](#安装) · [快速开始](#快速开始) · [隐私与权限](#隐私与权限) · [反馈](https://github.com/duany2026/obsidian-fleeting-notes/issues)
 
-Install manually using the three plugin files. Preserve `data.json` on upgrade. See [安装](#安装). MIT license — see [LICENSE](./LICENSE).
+支持 Obsidian 1.7.2 及以上版本的桌面端和移动端。界面跟随 Obsidian 的语言设置，支持简体中文、繁体中文和英文。
 
-**1.5.0** — Journal date sections, inline and indented entries, daily / weekly / monthly / yearly templates, history search, Markdown, reviews and guarded edits. Detect an existing archive in Settings, inspect the preview and apply before writing. Detection is read-only. This supports date-heading journals, not every Thino storage mode.
+## 快速开始
 
----
+1. 运行「打开闪念笔记主页」。第一次使用时先核对下方的 Journal 写入位置，已有归档的用户尤其要确认文件名。
+2. 写下内容，点「发送」或在桌面按 `Ctrl+Enter`。只想记一句时可运行「快速记录闪念」。补记时先选择日期和时间，再发送。
+3. 点回形针选择「照片或视频」「从设备选择文件」或「选择库内附件」。如果提示附件已保存但未插入，直接从库内选择，不必再次导入。
+4. 点卡片上的「更多操作」选择「编辑」，在原位置修改后保存或取消。也可以选择「定位原文」或「删除」。命令「打开当前归档文件」用于查看当前写入目标。
+5. 按日期、标签或关键词筛选，也可以用「随机回顾」和「往年今日」浏览旧记录。
 
-# 闪念笔记
+## 接入已有 Journal
 
-一个 Obsidian 插件：在主页面板内快速记录零散想法（闪念），自动按周期归档到 Markdown 文件，按日期分组展示，支持手机端。
+**兼容的是日期标题下的时间列表，不是所有 Thino 格式。** 仅靠文件名表示日期的普通日记、数据库或私有格式不在此范围。识别不会迁移文件。请先备份，并避免两个插件同时写同一文件。
 
-手动安装 / BRAT 方式见[安装](#安装)。升级仅替换 `main.js`、`manifest.json` 和 `styles.css`，保留原 `data.json`。
+1. 打开插件设置 → **Journal 存储与格式 → 更改**。选择候选目录或输入库内相对路径，留空表示库根目录。候选目录只按文件名推测。
+2. 点「识别」，核对文件数量、记录数量和模板，再点「填入」。检查归档周期、文件名模板、日期标题、时间精度和正文格式。
+3. 查看「今日写入预览」后保存。例如旧文件是 `2027-01月复盘.md`，模板应为 `YYYY-MM月复盘`，而不是 `YYYY-MM`。模板不含 `.md`。这只是自定义示例，不是默认值。
+4. 如果提示暂停新建，请对照两个路径重新确认模板，不要直接另建一套归档。可读取同目录多种历史周期，新增按确认的模板写入。
 
-## 1.5.0 · 接入已有 Journal
+| 周期 | 默认模板 | 示例 |
+| --- | --- | --- |
+| 日 | `YYYY-MM-DD` | `2027-01-02.md` |
+| 周 | `GGGG-[W]WW` | `2026-W53.md`（ISO 周年） |
+| 月 | `YYYY-MM` | `2027-01.md` |
+| 年 | `YYYY` | `2027.md` |
 
-1. 在插件设置选择候选目录或输入库内路径，点击「识别」。候选目录按文件名统计，不代表其中的笔记都是闪念。
-2. 核对文件数和记录数后点击「填入」。可修改周期、文件名、日期标题、时间精度和正文样式。模板不含 `.md`，如 `YYYY-MM月复盘`、`YYYY/随记-YYYY`、`GGGG-[W]WW`。
-3. 检查「Journal 存储与格式」弹窗中的路径和示例，点击「保存」。同一目录可混读多种历史周期。建议选择专用目录，并避免两个插件同时写同一文件。
-4. 主页选择「全部」浏览历史；搜索、日期和标签可组合筛选。点击回形针选择库内附件或从设备导入；日期留空则写入今天。撤销仅支持本次会话最近一次操作，文件已被其他程序更改时拒绝覆盖。撤销首次写入保留空文件。
+## 主页偏好
 
-兼容范围为日期标题下的时间列表，不包括仅靠文件名提供日期的普通日记、数据库或所有 Thino 私有格式。
+- **快捷栏入口**：闪电图标可打开主页或快速记录。
+- **主页显示范围**：全部、本月、本周或今日。搜索、日期和标签筛选会临时查看全部记录，不改变归档周期。
+- **主页布局与时间顺序**：卡片或紧凑列表，最新或最早在前。排序不改写文件。
 
-## 功能特性
-
-- **快速记录** — 主页输入框写入内容，点击「发送」或按 `Ctrl+Enter`（桌面端）保存
-- **自动归档** — 记录按周期写入一个归档文件，按日期分组、同日条目按时间正序追加（主页列表最新在前）
-- **灵活周期** — 支持按日（`2026-06-01.md`）、按月（`2026-06.md`）、按周（`2026-W23.md`）、按年（`2026.md`）归档
-- **最近记录** — 主页展示本月 / 本周 / 今日记录，点击顶部计数胶囊即可切换范围
-- **定位原文** — 点击条目右侧箭头图标，直接跳转到归档文件中对应位置
-- **容错性强** — 归档文件重命名后仍可识别；日期标题带备注（如 `## 2026-06-01 会议`）也能正确追加与解析
-- **手机端可用** — `isDesktopOnly: false`，含移动端布局适配
-- **简体 / 繁体 / English** — 界面跟随 Obsidian 语言设置；其他语言显示英文
-
----
-
-## 使用方法
-
-- 点击左侧功能区闪电图标，或运行命令 **打开闪念笔记主页**
-- 在输入框中写入内容，点击「发送」或按 `Ctrl+Enter` 保存
-- 记录右侧箭头图标可定位到原文件对应行
-- 命令 **打开当前归档文件** 可直接打开正在写入的归档文件
-
-## 数据文件
-
-归档文件示例：
+## Markdown 示例
 
 ```markdown
-## 2026-06-01
+## 2027-01-02
 
-- 13:40
-	内容第一行
-	第二行
-- 19:30
-	晚上的记录
-
-## 2026-06-02
-
-- 08:15
-	早上写的
+- 09:05 路上想到一个开头 #写作
+- 12:30
+    下午整理采访笔记。
+    先核对第一段引文。
 ```
 
-格式约定：
+支持时间同行、Tab 或四空格缩进，以及分钟或秒精度的时间戳。更换目录不会移动旧文件。建议使用专用目录，把备份放在外面，以免符合相同格式的其他内容也进入列表。
 
-- `## YYYY-MM-DD` 为日期分区标题，可在日期后附加备注，**备注与日期之间需以空格分隔**（`## 2026-06-01 会议`；写成 `## 2026-06-01会议` 会被视为一个新的日期分区，追加与解析两侧判定一致）
-- `- HH:mm` 或 `- HH:mm:ss` 为条目时间戳。支持正文同行、Tab 或四空格缩进，也可读取两空格缩进。
-- 手写的日期标题支持不补零（如 `## 2026-9-5`）以及标题前后多空格，插件会自动归入对应日期；时间小时未补零（如 `- 9:05`）同样会识别并归一显示
-
-归档格式只用日期和时间、与语言无关——切换界面语言后，原来的文件照常读写，不会改动。
-
-## 设置项
-
-| 设置 | 说明 |
-| --- | --- |
-| 存储目录 | 归档文件所在文件夹，留空为库根目录。修改后不会迁移已有文件 |
-| 文件归档周期 | 新记录按日 / 周 / 月 / 年归档，切换周期会重置草稿中的文件名模板，请核对预览 |
-| 主页显示范围 | 全部 / 本月 / 本周 / 今日 |
-
-> 界面语言不提供单独选项：始终跟随 Obsidian 的界面语言（简体中文 / 繁体中文 / English，其他语言显示英文）。
-
-## 行为说明
-
-- 读取可识别的历史日期文件，新增仅使用确认的目标模板；编辑、删除按原始文件和原文快照校验。
-- 修改目录不会自动迁移文件。目录和模板以预览为准；请在首次写入前确认。
-- 日期标题和时间列表并非独有格式，请避免把普通日记、备份与闪念混放。同目录中符合格式的记录也可能显示。
-
----
+**保存冲突怎么办？** 先复制未保存的修改，等同步结束后核对原文。编辑、删除和撤销都会检查原文件状态。撤销只针对当前会话最近一次操作；撤销首次写入后可能留下空文件。
 
 ## 安装
 
-GitHub 发行与社区审核独立，以下为手动安装步骤。
+**手动安装**：从 [GitHub Releases](https://github.com/duany2026/obsidian-fleeting-notes/releases/latest) 下载 `main.js`、`manifest.json`、`styles.css`，直接放入库内的 `.obsidian/plugins/fleeting-notes-capture/`，重启 Obsidian 后启用 **Fleeting Notes Capture**。请下载三个独立附件，不要用 GitHub 自动生成的源码压缩包。
 
-**手动安装**：
+**升级**：先备份笔记和设置。手动升级时停用插件，仅替换以上三个文件，保留 `data.json`。
 
-1. 打开本仓库的 [Releases 页面](https://github.com/duany2026/obsidian-fleeting-notes/releases)，下载最新版本的 `main.js`、`manifest.json`、`styles.css` 三个文件（Obsidian 只认这三份文件，Release 不再附带 ZIP 包）
-2. 在笔记库的 `.obsidian/plugins/` 下新建文件夹 `fleeting-notes-capture`，把三个文件放进去
-3. 重启 Obsidian → 设置 → 第三方插件 → 启用「Fleeting Notes Capture」
+## 隐私与权限
 
-**BRAT**：安装 [BRAT](https://github.com/TfTHacker/obsidian42-brat) 插件，添加仓库地址 `https://github.com/duany2026/obsidian-fleeting-notes`，可自动更新。
+**访问库外文件**：为将照片、视频或文件作为附件插入，插件会在你主动选择、拖放或粘贴文件时读取所提供的文件，并将副本写入库内的附件位置。不会扫描设备目录。设备导入单个文件上限为 64 MiB。附件可能在发送正文前就已写入；取消输入后请自行检查不再需要的附件。
 
----
+**本机草稿**：主页和快速记录使用 Obsidian 的本机存储保存未发送内容；存储不可用时仅在会话内保留。原地编辑的临时草稿只在当前会话保存。草稿不是跨设备备份。
+
+**网络**：插件不向自有服务上传笔记、草稿或附件。时间流使用 Obsidian 渲染 Markdown；笔记中嵌入的远程图片等资源可能由 Obsidian 向对应网站请求。
+
+无需账号或付费，无广告、无遥测。源代码公开，采用 [MIT 许可证](./LICENSE)。作者：[duany](https://github.com/duany2026)。
+
+## 开发
+
+源码位于 `src/`。依次运行 `npm ci`、`npm run build` 和 `npm test`。
 
 ## 版本记录
+
+<details>
+<summary>展开版本记录</summary>
 
 ### 1.5.4（2027-01-02）
 
@@ -258,14 +220,4 @@ GitHub 发行与社区审核独立，以下为手动安装步骤。
 
 > 1.2.0 及更早版本的变更未单独记录版本日志。
 
----
-
-## 开发
-
-插件由 `src/` 下的 TypeScript 源码经 esbuild 打包为 `main.js`，源码随仓库保存。运行 `npm install` 后执行 `npm run build` 可重新生成 `main.js`；发行版只包含运行所需文件，不携带 `src/` 与开发依赖。
-
-发布打包时只包含 `main.js`、`manifest.json`、`styles.css`（可选 `versions.json`），**不要携带本地 `data.json`**——其中存的是作者本机的个人设置（如存储目录），会干扰新用户的初始化。
-
-## License
-
-MIT — 见 [LICENSE](./LICENSE)。作者：**duany**（[@duany2026](https://github.com/duany2026)）
+</details>
