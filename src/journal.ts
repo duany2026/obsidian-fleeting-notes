@@ -40,6 +40,27 @@ function invalid(): never {
     ),
   );
 }
+export function pattern(c: Config) {
+  return JSON.stringify([c.storageFolder,c.filePeriod,c.template || defaults[c.filePeriod]]);
+}
+// Filenames only: never silently redirect a write to a guessed journal.
+export function alternative(v: Pick<App["vault"],"configDir"|"getMarkdownFiles"|"getAbstractFileByPath">, c: Config, d: Date) {
+  const path = target(c,d,v.configDir);
+  const folder = c.storageFolder ? c.storageFolder + "/" : "";
+  if (c.configured && v.getAbstractFileByPath(path)) return;
+  const plain = (c.template || defaults[c.filePeriod]) === defaults[c.filePeriod];
+  let previous: string | undefined;
+  for (const f of v.getMarkdownFiles()) {
+    if (f.path === path || !f.path.startsWith(folder) || backup(f.path)) continue;
+    const rel = f.path.slice(folder.length);
+    if (!rel.split("/").slice(0,-1).every(x=>/^\d{4}年?(?:-\d{2})?$/.test(x))) continue;
+    const g = infer(f.name);
+    if (!g || g.filePeriod !== c.filePeriod) continue;
+    if (f.name === format(g.template,d) + ".md") return f.path;
+    if (plain && rel === f.name && g.template !== defaults[c.filePeriod]) previous = f.path;
+  }
+  return previous;
+}
 export function target(c: Config, d: Date, dir = ".obsidian") {
   const t = c.template || defaults[c.filePeriod],
     parts: string[] = t?.match(tokens) || [];
@@ -253,7 +274,7 @@ export class Journal extends NoteManager {
     super(host, cfg);
   }
   private key() {
-    const { displayRange, ...rest } = this.cfg;
+    const { displayRange, compact, ascending, quickRibbon, ...rest } = this.cfg;
     return JSON.stringify(rest);
   }
   clear(path?: string) {
@@ -294,7 +315,7 @@ export class Journal extends NoteManager {
       if (!guess) continue;
       const doc = await this.load(f);
       if (!doc.rows.length || doc.broken) continue;
-      const r = doc.rows[doc.rows.length - 1];
+      const r = doc.rows.reduce((a,b) => a.date + a.time > b.date + b.time ? a : b);
       const folder = f.path.slice(c.storageFolder ? c.storageFolder.length + 1 : 0, -f.name.length);
       const prefix = folder
         .split("/")
@@ -311,7 +332,11 @@ export class Journal extends NoteManager {
       if (group.latest < r.date)
         Object.assign(group, {
           latest: r.date,
-          heading: doc.heading,
+          heading: (()=>{
+            const line=doc.heads.get(r.date)?.filter(i=>i<r.line).pop();
+            const h=line===undefined?null:doc.lines[line].match(header);
+            return h ? h[1]+" YYYY"+h[3]+"MM"+h[5]+"DD"+h[7] : doc.heading;
+          })(),
           layout: r.inline ? "inline" : r.indent === "\t" ? "tab" : "spaces",
           seconds: r.time.length > 5,
         });
@@ -376,23 +401,18 @@ export class Journal extends NoteManager {
     this.clear(path);
     this.last = remember ? { file, path, before, after, key } : undefined;
   }
-  private destination(d: Date) {
+  destination(d: Date) {
     const c = this.cfg,
       path = target(c, d, this.host.vault.configDir);
-    if (!c.configured) {
-      const alternatives = this.files(c, true).filter((f) => {
-        const g = infer(f.name);
-        return (
-          g && g.filePeriod === c.filePeriod && f.name === format(g.template, d) + ".md" && f.path !== path
-        );
-      });
-      if (alternatives.length)
+    if (!c.configured || c.confirmedPattern !== pattern(c)) {
+      const other = alternative(this.host.vault,c,d);
+      if (other)
         throw Error(
           L(
             "请先在设置中识别并确认归档文件名。",
             "Detect and confirm the archive in settings first.",
             "請先在設定中辨識並確認歸檔檔名。",
-          ),
+          ) + " " + path + " ↔ " + other,
         );
     }
     return path;

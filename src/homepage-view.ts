@@ -4,12 +4,12 @@ import { DisplayRange, FleetingNotesSettings, RecentEntry } from "./types";
 import { errorText, I18nKey, tr } from "./i18n";
 
 import {Timeline} from './timeline';
-import {Journal} from './journal';
+import {Journal,L} from './journal';
 export const VIEW_TYPE_HOMEPAGE = "fleeting-notes-homepage";
 export class HomepageView extends ItemView {
 	private noteManager: NoteManager;
 	private settings: FleetingNotesSettings;
-	private onSaveSettings: (() => Promise<unknown>) | null;
+	private onSaveSettings: ((range: DisplayRange) => Promise<unknown>) | null;
 	private resizeObserver: ResizeObserver | null;
 	private rendering: boolean;
 	private submitLocked: boolean;
@@ -26,7 +26,7 @@ export class HomepageView extends ItemView {
 	private _inputErrorTimer: number | null;
 	private _autoResize: (() => void) | null;
 
-  constructor(leaf: WorkspaceLeaf, noteManager: NoteManager, settings: FleetingNotesSettings, onSaveSettings?: () => Promise<unknown>) {
+  constructor(leaf: WorkspaceLeaf, noteManager: NoteManager, settings: FleetingNotesSettings, onSaveSettings?: (range: DisplayRange) => Promise<unknown>, private pref?:(k:"compact"|"ascending",v:boolean)=>Promise<void>) {
     super(leaf);
     this.resizeObserver = null;
     this.rendering = false;
@@ -107,16 +107,14 @@ export class HomepageView extends ItemView {
     root.empty();
     root.addClass("fn-homepage");
     this.updateNarrowClass(root);
-    // 只把紧凑顶栏（日期 + 范围胶囊）吸顶；输入卡随页面自然滚动，避免多行输入时占掉大半屏。
     const stickyTop = root.createDiv({ cls: "fn-sticky-top" });
     const topbar = stickyTop.createDiv({ cls: "fn-topbar" });
-    const dateWrap = topbar.createDiv({ cls: "fn-topbar-date" });
-    this.headerDate = dateWrap.createSpan({ cls: "fn-header-date" });
-    const badges = topbar.createDiv({ cls: "fn-badges", attr: { role: "group", "aria-label": tr("settings.range.name") } });
-    this.todayBadge = this.createRangePill(badges, "today", tr("view.badge.today", { n: 0 }));
-    this.weekBadge = this.createRangePill(badges, "week", tr("view.badge.week", { n: 0 }));
-    this.monthBadge = this.createRangePill(badges, "month", tr("view.badge.month", { n: 0 }));
-
+    const badges = topbar.createDiv({ cls: "fn-badges", attr: { role:"group", "aria-label":tr("settings.range.name") } });
+    if (!(this.noteManager instanceof Journal)) {
+      this.todayBadge = this.createRangePill(badges,"today",tr("settings.range.today"));
+      this.weekBadge = this.createRangePill(badges,"week",tr("settings.range.week"));
+      this.monthBadge = this.createRangePill(badges,"month",tr("settings.range.month"));
+    }
     const composer = root.createDiv({ cls: "fn-composer" });
     const textArea = composer.createEl("textarea", {
       cls: "fn-input",
@@ -124,22 +122,27 @@ export class HomepageView extends ItemView {
     });
     const composerFoot = composer.createDiv({ cls: "fn-composer-foot" });
     if(this.noteManager instanceof Journal){
-      this.timeline=new Timeline(this,this.noteManager,this.settings,()=>this.refreshContent(),r=>this.setDisplayRange(r));
-      this.timeline.mount(root,composerFoot,textArea);
+      this.timeline=new Timeline(this,this.noteManager,this.settings,()=>this.refreshContent(),r=>this.setDisplayRange(r),this.pref);
+      this.timeline.mount(stickyTop,composerFoot,textArea,badges);
     }
     const submitBtn = composerFoot.createEl("button", { cls: "fn-submit-btn", attr: { type: "button" } });
     submitBtn.createSpan({ text: tr("view.submit") });
     const autoResize = () => {
+      const win = textArea.ownerDocument?.defaultView;
+      if (win?.CSS?.supports?.("field-sizing", "content")) return;
+      const top = textArea.scrollTop;
       textArea.style.removeProperty("height");
       const h = textArea.scrollHeight;
-      textArea.toggleClass("fn-input-scrollable", h > 150);
-      textArea.setCssProps({ height: Math.min(h, 150) + "px" });
+      const max = parseFloat(win?.getComputedStyle?.(textArea)?.maxHeight || "") || 150;
+      textArea.toggleClass("fn-input-scrollable", h > max);
+      textArea.setCssProps({ height: Math.min(h + 1, max) + "px" });
+      if (h > max) textArea.scrollTop = top;
     };
     this._autoResize = autoResize;
     submitBtn.addEventListener("click", () => { void this.handleSubmit(textArea); });
     textArea.addEventListener("input", autoResize);
     textArea.addEventListener("keydown", (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+      if (!e.isComposing && !e.repeat && (e.ctrlKey || e.metaKey) && e.key === "Enter") {
         e.preventDefault();
         void this.handleSubmit(textArea);
       }
@@ -159,21 +162,17 @@ export class HomepageView extends ItemView {
     return btn;
   }
   async setDisplayRange(range: DisplayRange): Promise<void> {
-    if(range!=='all')this.timeline?.reset();
-    if (this.settings.displayRange === range) return this.refreshContent();
-    this.settings.displayRange = range;
-    if (this.todayBadge) this.todayBadge.setAttribute("aria-pressed", String(range === "today"));
-    if (this.weekBadge) this.weekBadge.setAttribute("aria-pressed", String(range === "week"));
-    if (this.monthBadge) this.monthBadge.setAttribute("aria-pressed", String(range === "month"));
-    // 先即时刷新列表，设置保存走后台防抖落盘，避免点击后等 300ms 才看到变化。
-    await this.refreshContent();
-    if (this.onSaveSettings) {
-      void Promise.resolve(this.onSaveSettings()).catch((e) => {
-        console.error("FleetingNotes save displayRange failed:", e);
-      });
+    try {
+      if (this.onSaveSettings) await this.onSaveSettings(range);
+      this.settings.displayRange = range;
+      this.timeline?.reset();
+    } catch (e) {
+      new Notice(errorText(e, tr("notice.saveSettingsFailed")));
     }
+    await this.refreshContent();
   }
   async refreshContent() {
+    if (this.timeline?.editing) return;
     if (this.rendering) {
       this.pendingRefresh = true;
       return;
@@ -181,32 +180,17 @@ export class HomepageView extends ItemView {
     this.rendering = true;
     try {
       const entries = await this.noteManager.getRecentEntries();
+      if(this.timeline?.editing)return;
       const now = new Date();
       const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-      if (this.headerDate) {
-        this.headerDate.setText(tr("view.headerDate", {
-          month: tr(`month.${now.getMonth() + 1}` as I18nKey),
-          day: now.getDate(),
-          weekday: tr(`weekday.${now.getDay()}` as I18nKey)
-        }));
-      }
-      const todayCount = entries.filter((e) => e.date === todayStr).length;
-      if (this.todayBadge)
-        this.todayBadge.setText(tr("view.badge.today", { n: todayCount }));
       const weekStart = new Date(now);
       const daysFromMonday = now.getDay() === 0 ? 6 : now.getDay() - 1;
       weekStart.setDate(now.getDate() - daysFromMonday);
       const weekStartStr = `${weekStart.getFullYear()}-${String(weekStart.getMonth() + 1).padStart(2, "0")}-${String(weekStart.getDate()).padStart(2, "0")}`;
       const sunday = new Date(weekStart);sunday.setDate(sunday.getDate()+6);
       const weekEndStr=this.noteManager instanceof Journal?this.noteManager.getTodayStr(sunday):todayStr;
-      const weekCount = entries.filter((e) => e.date >= weekStartStr && e.date<=weekEndStr).length;
-      if (this.weekBadge)
-        this.weekBadge.setText(tr("view.badge.week", { n: weekCount }));
       const monthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-      const monthCount = entries.filter((e) => e.date.startsWith(monthStr)).length;
-      if (this.monthBadge)
-        this.monthBadge.setText(tr("view.badge.month", { n: monthCount }));
-      const activeRange = this.settings.displayRange;
+      const activeRange = this.timeline?.filtering() ? "all" : this.settings.displayRange;
       if (this.todayBadge) {
         this.todayBadge.toggleClass("is-active", activeRange === "today");
         this.todayBadge.setAttribute("aria-pressed", String(activeRange === "today"));
@@ -253,16 +237,10 @@ export class HomepageView extends ItemView {
             const yesterday = new Date(now);
             yesterday.setDate(yesterday.getDate() - 1);
             const yesterdayStr = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, "0")}-${String(yesterday.getDate()).padStart(2, "0")}`;
-            if (entry.date === todayStr) {
-              day.addClass("fn-day-current");
-              chip.createSpan({ cls: "fn-day-rel", text: tr("view.today") });
-              chip.createSpan({ cls: "fn-day-date", text: entry.date });
-            } else if (entry.date === yesterdayStr) {
-              chip.createSpan({ cls: "fn-day-rel", text: tr("view.yesterday") });
-              chip.createSpan({ cls: "fn-day-date", text: entry.date });
-            } else {
-              chip.createSpan({ text: entry.date });
-            }
+            const [y,m,d] = entry.date.split("-").map(Number);
+            const weekday = tr(`weekday.${new Date(y,m-1,d).getDay()}` as I18nKey);
+            const label = entry.date === todayStr ? tr("view.today") : entry.date === yesterdayStr ? tr("view.yesterday") : L(`${y}年${m}月${d}日`,entry.date);
+            chip.createSpan({text: label + " · " + weekday});
             dayHead.createDiv({ cls: "fn-day-line" });
             dayBody = day.createDiv({ cls: "fn-day-list" });
             lastDate = entry.date;
@@ -270,9 +248,12 @@ export class HomepageView extends ItemView {
           if (!dayBody) continue;
           const item = dayBody.createDiv({ cls: animateFirst ? "fn-item fn-item-enter" : "fn-item" });
           animateFirst = false;
+          if (this.timeline) {
+            this.timeline.render(item, entry, () => this.navigateToEntry(entry.filePath, entry.line, entry));
+            continue;
+          }
           const contentCol = item.createDiv({ cls: "fn-item-content-col" });
-          if(this.timeline)this.timeline.render(contentCol,entry);
-          else contentCol.createDiv({ cls: "fn-item-content", text: entry.content });
+          contentCol.createDiv({ cls: "fn-item-content", text: entry.content });
           const rightCol = item.createDiv({ cls: "fn-item-right-col" });
           rightCol.createSpan({ cls: "fn-item-time", text: entry.time });
           const goBtn = rightCol.createEl("button", { cls: "fn-goto-btn", attr: { type: "button" } });
@@ -287,6 +268,7 @@ export class HomepageView extends ItemView {
         this.timeline?.footer(this.listEl);
       }
     } catch (e) {
+      if(this.timeline?.editing)return;
       console.error("FleetingNotes refreshContent failed:", e);
       if (this.listEl) {
         this.listEl.empty();
@@ -379,7 +361,7 @@ export class HomepageView extends ItemView {
     return false;
   }
   async handleSubmit(textArea: HTMLTextAreaElement): Promise<void> {
-    if (this.submitLocked) return;
+    if (this.submitLocked || this.timeline?.importing) return;
     const text = textArea.value.trim();
     if (!text) {
       textArea.addClass("fn-input-error");
@@ -390,12 +372,28 @@ export class HomepageView extends ItemView {
       }, 1500);
       return;
     }
+    if(this.timeline && this.noteManager instanceof Journal){
+      const tl=this.timeline;
+      this.submitLocked=true;
+      tl.lock(true);
+      try {
+        const date=tl.capture();
+        tl.validateSource(date);
+        await this.noteManager.appendEntry(text,date);
+        textArea.value="";
+        tl.saved(date);
+        this._autoResize?.();
+      } catch(e){new Notice(errorText(e));return;}
+      finally {this.submitLocked=false;tl.lock(false);}
+      if(this.timeline===tl) await this.refreshContent();
+      return;
+    }
     this.submitLocked = true;
     textArea.value = "";
     if (this._autoResize) this._autoResize();
     let saved = false;
     try {
-      if(this.timeline&&this.noteManager instanceof Journal){const date=this.timeline.capture();await this.noteManager.appendEntry(text,date);saved=true;this.timeline?.saved(date)}else{await this.noteManager.appendEntry(text);saved=true}
+      await this.noteManager.appendEntry(text);saved=true;
     } catch (e) {
       textArea.value = textArea.value ? `${text}\n${textArea.value}` : text;
       if (this._autoResize) this._autoResize();

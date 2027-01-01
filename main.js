@@ -22,15 +22,18 @@ __export(main_exports, {
   default: () => FleetingNotesPlugin
 });
 module.exports = __toCommonJS(main_exports);
-var import_obsidian7 = require("obsidian");
+var import_obsidian8 = require("obsidian");
 
 // src/types.ts
 var DEFAULT_SETTINGS = {
   storageFolder: "",
   filePeriod: "month",
-  displayRange: "month",
+  displayRange: "all",
   acceptedFallbackNames: []
 };
+
+// src/quick.ts
+var import_obsidian4 = require("obsidian");
 
 // src/journal.ts
 var import_obsidian3 = require("obsidian");
@@ -55,7 +58,7 @@ var zhCN = {
   "notice.retry": "\u8BF7\u91CD\u8BD5",
   "error.openFile": "\u6253\u5F00\u6587\u4EF6\u5931\u8D25\uFF1A{path} \u2014 {msg}",
   "error.writeFile": "\u5199\u5165\u6587\u4EF6\u5931\u8D25\uFF1A{path} \u2014 {msg}",
-  "view.placeholder": "\u8BB0\u4E0B\u6B64\u523B\u7684\u60F3\u6CD5\u2026",
+  "view.placeholder": "\u4F60\u73B0\u5728\u5728\u60F3\u4EC0\u4E48\uFF1F",
   "view.submit": "\u8BB0\u5F55",
   "view.recent": "\u6700\u8FD1\u8BB0\u5F55",
   "view.headerDate": "{month}{day}\u65E5 {weekday}",
@@ -67,7 +70,7 @@ var zhCN = {
   "view.empty.title": "\u8FD8\u6CA1\u6709\u8BB0\u5F55",
   "view.empty.sub": "\u5199\u4E0B\u4F60\u7684\u7B2C\u4E00\u4E2A\u60F3\u6CD5\u5427",
   "view.emptyRange.title": "\u5F53\u524D\u8303\u56F4\u65E0\u8BB0\u5F55",
-  "view.emptyRange.sub": "\u53EF\u70B9\u51FB\u9876\u90E8\u300C\u4ECA\u65E5 / \u672C\u5468 / \u672C\u6708\u300D\u5207\u6362\u8303\u56F4",
+  "view.emptyRange.sub": "\u70B9\u51FB\u4E0A\u65B9\u7684\u8303\u56F4\u540D\u79F0\uFF0C\u5207\u6362\u5230\u5168\u90E8\u95EA\u5FF5",
   "view.goto": "\u5B9A\u4F4D\u5230\u539F\u6587\u4EF6",
   "view.loadFailed": "\u52A0\u8F7D\u5931\u8D25",
   "view.reopen": "\u8BF7\u91CD\u65B0\u6253\u5F00\u4E3B\u9875",
@@ -128,7 +131,7 @@ var zhTW = {
   "notice.retry": "\u8ACB\u91CD\u8A66",
   "error.openFile": "\u958B\u555F\u6A94\u6848\u5931\u6557\uFF1A{path} \u2014 {msg}",
   "error.writeFile": "\u5BEB\u5165\u6A94\u6848\u5931\u6557\uFF1A{path} \u2014 {msg}",
-  "view.placeholder": "\u8A18\u4E0B\u6B64\u523B\u7684\u60F3\u6CD5\u2026",
+  "view.placeholder": "\u4F60\u73FE\u5728\u5728\u60F3\u4EC0\u9EBC\uFF1F",
   "view.submit": "\u8A18\u9304",
   "view.recent": "\u6700\u8FD1\u8A18\u9304",
   "view.headerDate": "{month}{day}\u65E5 {weekday}",
@@ -140,7 +143,7 @@ var zhTW = {
   "view.empty.title": "\u9084\u6C92\u6709\u8A18\u9304",
   "view.empty.sub": "\u5BEB\u4E0B\u4F60\u7684\u7B2C\u4E00\u500B\u60F3\u6CD5\u5427",
   "view.emptyRange.title": "\u76EE\u524D\u7BC4\u570D\u6C92\u6709\u8A18\u9304",
-  "view.emptyRange.sub": "\u53EF\u9EDE\u64CA\u9802\u90E8\u300C\u4ECA\u65E5 / \u672C\u9031 / \u672C\u6708\u300D\u5207\u63DB\u7BC4\u570D",
+  "view.emptyRange.sub": "\u9EDE\u64CA\u4E0A\u65B9\u7684\u7BC4\u570D\u540D\u7A31\uFF0C\u5207\u63DB\u5230\u5168\u90E8\u9583\u5FF5",
   "view.goto": "\u5B9A\u4F4D\u5230\u539F\u59CB\u6A94\u6848",
   "view.loadFailed": "\u8F09\u5165\u5931\u6557",
   "view.reopen": "\u8ACB\u91CD\u65B0\u958B\u555F\u4E3B\u9801",
@@ -201,7 +204,7 @@ var en = {
   "notice.retry": "try again",
   "error.openFile": "Failed to open file: {path} \u2014 {msg}",
   "error.writeFile": "Failed to write file: {path} \u2014 {msg}",
-  "view.placeholder": "Capture the thought on your mind\u2026",
+  "view.placeholder": "What\u2019s on your mind?",
   "view.submit": "Save",
   "view.recent": "Recent entries",
   "view.headerDate": "{weekday}, {month} {day}",
@@ -213,7 +216,7 @@ var en = {
   "view.empty.title": "No entries yet",
   "view.empty.sub": "Write down your first idea",
   "view.emptyRange.title": "No entries in this range",
-  "view.emptyRange.sub": "Switch range using Today / This week / This month above",
+  "view.emptyRange.sub": "Use the range menu above to see all notes.",
   "view.goto": "Show in file",
   "view.loadFailed": "Failed to load",
   "view.reopen": "Please reopen the home view",
@@ -788,6 +791,26 @@ function invalid() {
     )
   );
 }
+function pattern(c) {
+  return JSON.stringify([c.storageFolder, c.filePeriod, c.template || defaults[c.filePeriod]]);
+}
+function alternative(v, c, d) {
+  const path = target(c, d, v.configDir);
+  const folder = c.storageFolder ? c.storageFolder + "/" : "";
+  if (c.configured && v.getAbstractFileByPath(path)) return;
+  const plain = (c.template || defaults[c.filePeriod]) === defaults[c.filePeriod];
+  let previous;
+  for (const f of v.getMarkdownFiles()) {
+    if (f.path === path || !f.path.startsWith(folder) || backup(f.path)) continue;
+    const rel = f.path.slice(folder.length);
+    if (!rel.split("/").slice(0, -1).every((x) => /^\d{4}年?(?:-\d{2})?$/.test(x))) continue;
+    const g = infer(f.name);
+    if (!g || g.filePeriod !== c.filePeriod) continue;
+    if (f.name === format(g.template, d) + ".md") return f.path;
+    if (plain && rel === f.name && g.template !== defaults[c.filePeriod]) previous = f.path;
+  }
+  return previous;
+}
 function target(c, d, dir = ".obsidian") {
   var _a, _b;
   const t = c.template || defaults[c.filePeriod], parts = (t == null ? void 0 : t.match(tokens)) || [];
@@ -924,7 +947,7 @@ var Journal = class extends NoteManager {
     this.closed = false;
   }
   key() {
-    const { displayRange, ...rest } = this.cfg;
+    const { displayRange, compact, ascending, quickRibbon, ...rest } = this.cfg;
     return JSON.stringify(rest);
   }
   clear(path) {
@@ -955,7 +978,7 @@ var Journal = class extends NoteManager {
       if (!guess) continue;
       const doc = await this.load(f);
       if (!doc.rows.length || doc.broken) continue;
-      const r = doc.rows[doc.rows.length - 1];
+      const r = doc.rows.reduce((a, b) => a.date + a.time > b.date + b.time ? a : b);
       const folder = f.path.slice(c.storageFolder ? c.storageFolder.length + 1 : 0, -f.name.length);
       const prefix = folder.split("/").map(
         (seg) => seg.replace(/^\d{4}(?=年?$|-)/, guess.filePeriod === "week" ? "GGGG" : "YYYY").replace(/-\d{2}$/, "-MM")
@@ -967,7 +990,12 @@ var Journal = class extends NoteManager {
       if (group.latest < r.date)
         Object.assign(group, {
           latest: r.date,
-          heading: doc.heading,
+          heading: (() => {
+            var _a;
+            const line = (_a = doc.heads.get(r.date)) == null ? void 0 : _a.filter((i) => i < r.line).pop();
+            const h = line === void 0 ? null : doc.lines[line].match(header);
+            return h ? h[1] + " YYYY" + h[3] + "MM" + h[5] + "DD" + h[7] : doc.heading;
+          })(),
           layout: r.inline ? "inline" : r.indent === "	" ? "tab" : "spaces",
           seconds: r.time.length > 5
         });
@@ -1019,18 +1047,15 @@ var Journal = class extends NoteManager {
   }
   destination(d) {
     const c = this.cfg, path = target(c, d, this.host.vault.configDir);
-    if (!c.configured) {
-      const alternatives = this.files(c, true).filter((f) => {
-        const g = infer(f.name);
-        return g && g.filePeriod === c.filePeriod && f.name === format(g.template, d) + ".md" && f.path !== path;
-      });
-      if (alternatives.length)
+    if (!c.configured || c.confirmedPattern !== pattern(c)) {
+      const other = alternative(this.host.vault, c, d);
+      if (other)
         throw Error(
           L(
             "\u8BF7\u5148\u5728\u8BBE\u7F6E\u4E2D\u8BC6\u522B\u5E76\u786E\u8BA4\u5F52\u6863\u6587\u4EF6\u540D\u3002",
             "Detect and confirm the archive in settings first.",
             "\u8ACB\u5148\u5728\u8A2D\u5B9A\u4E2D\u8FA8\u8B58\u4E26\u78BA\u8A8D\u6B78\u6A94\u6A94\u540D\u3002"
-          )
+          ) + " " + path + " \u2194 " + other
         );
     }
     return path;
@@ -1107,35 +1132,160 @@ var Journal = class extends NoteManager {
   }
 };
 
+// src/quick.ts
+var sessions = /* @__PURE__ */ new WeakMap();
+var active = /* @__PURE__ */ new WeakMap();
+var DraftSlot = class {
+  constructor(app, kind) {
+    this.app = app;
+    this.warned = false;
+    if (!sessions.has(app)) sessions.set(app, /* @__PURE__ */ new Map());
+    if (!active.has(app)) active.set(app, /* @__PURE__ */ new Set());
+    this.map = sessions.get(app);
+    let i = 0;
+    do {
+      this.key = "fleeting-notes-capture:" + kind + ":" + i++;
+    } while (active.get(app).has(this.key));
+    active.get(app).add(this.key);
+  }
+  read() {
+    var _a, _b, _c;
+    try {
+      const value = (_c = this.map.get(this.key)) != null ? _c : (_b = (_a = this.app).loadLocalStorage) == null ? void 0 : _b.call(_a, this.key);
+      if (typeof (value == null ? void 0 : value.text) === "string") return value;
+    } catch (e) {
+      this.warn();
+    }
+  }
+  write(value) {
+    var _a, _b;
+    if (value) this.map.set(this.key, value);
+    else this.map.delete(this.key);
+    try {
+      (_b = (_a = this.app).saveLocalStorage) == null ? void 0 : _b.call(_a, this.key, value);
+    } catch (e) {
+      this.warn();
+    }
+  }
+  warn() {
+    if (!this.warned) new import_obsidian4.Notice(L("\u65E0\u6CD5\u8BBF\u95EE\u672C\u673A\u8349\u7A3F\uFF0C\u8BF7\u5148\u590D\u5236\u6B63\u6587", "Local draft unavailable. Copy your text first.", "\u7121\u6CD5\u5B58\u53D6\u672C\u6A5F\u8349\u7A3F\uFF0C\u8ACB\u5148\u8907\u88FD\u6B63\u6587"));
+    this.warned = true;
+  }
+  release() {
+    var _a;
+    (_a = active.get(this.app)) == null ? void 0 : _a.delete(this.key);
+  }
+};
+var QuickCapture = class extends import_obsidian4.Modal {
+  constructor(app, journal) {
+    super(app);
+    this.journal = journal;
+    this.busy = false;
+  }
+  onOpen() {
+    var _a;
+    this.slot = new DraftSlot(this.app, "quick");
+    this.titleEl.setText(L("\u5FEB\u901F\u8BB0\u5F55\u95EA\u5FF5", "Quick capture", "\u5FEB\u901F\u8A18\u9304\u9583\u5FF5"));
+    const input = this.contentEl.createEl("textarea", { cls: "fn-draft", attr: { placeholder: tr("view.placeholder") } });
+    input.value = ((_a = this.slot.read()) == null ? void 0 : _a.text) || "";
+    input.oninput = () => this.slot.write(input.value ? { text: input.value } : null);
+    const row = this.contentEl.createDiv({ cls: "fn-tools" });
+    row.createEl("small", { text: typeof this.app.saveLocalStorage === "function" ? L("\u8349\u7A3F\u4FDD\u5B58\u5728\u672C\u673A", "Draft kept on this device", "\u8349\u7A3F\u4FDD\u5B58\u5728\u672C\u6A5F") : L("\u4EC5\u672C\u6B21\u4F1A\u8BDD\u4FDD\u7559\u8349\u7A3F", "Session draft only", "\u50C5\u672C\u6B21\u5DE5\u4F5C\u968E\u6BB5\u4FDD\u7559\u8349\u7A3F") });
+    const send = row.createEl("button", { cls: "mod-cta", text: tr("view.submit") });
+    send.onclick = async () => {
+      if (this.busy || !input.value.trim()) return;
+      this.busy = input.readOnly = send.disabled = true;
+      try {
+        await this.journal.appendEntry(input.value.trim());
+      } catch (e) {
+        new import_obsidian4.Notice(errorText(e));
+        return;
+      } finally {
+        this.busy = input.readOnly = send.disabled = false;
+      }
+      this.slot.write(null);
+      this.close();
+      new import_obsidian4.Notice(L("\u5DF2\u8BB0\u5F55", "Saved", "\u5DF2\u8A18\u9304"));
+    };
+    input.onkeydown = (e) => {
+      if (!e.isComposing && !e.repeat && (e.metaKey || e.ctrlKey) && e.key === "Enter") {
+        e.preventDefault();
+        send.click();
+      }
+    };
+    input.focus();
+  }
+  close() {
+    if (!this.busy) super.close();
+  }
+  onClose() {
+    var _a;
+    (_a = this.slot) == null ? void 0 : _a.release();
+    this.contentEl.empty();
+  }
+};
+
 // src/homepage-view.ts
-var import_obsidian5 = require("obsidian");
+var import_obsidian6 = require("obsidian");
 
 // src/timeline.ts
-var import_obsidian4 = require("obsidian");
+var import_obsidian5 = require("obsidian");
 function button(parent, name, action, icon) {
   const b = parent.createEl("button", {
     text: icon ? "" : name,
     attr: { type: "button", "aria-label": name, title: name }
   });
-  if (icon) (0, import_obsidian4.setIcon)(b, icon);
+  if (icon) (0, import_obsidian5.setIcon)(b, icon);
   b.onclick = () => {
     void action();
   };
   return b;
 }
+var pendingEdits = /* @__PURE__ */ new WeakMap();
 var Timeline = class {
-  constructor(view, journal, cfg, refresh, range) {
+  constructor(view, journal, cfg, refresh, range, pref) {
     this.view = view;
     this.journal = journal;
     this.cfg = cfg;
     this.refresh = refresh;
     this.range = range;
+    this.pref = pref;
+    this.importing = false;
+    this.source = "";
+    this.saving = false;
+    this.ascending = false;
+    this.compact = false;
     this.anniversary = false;
     this.last = [];
     this.limit = 40;
     this.more = false;
   }
+  get editing() {
+    return !!this.editor;
+  }
+  finishFirst() {
+    if (!this.editor) return false;
+    this.editor.focus();
+    new import_obsidian5.Notice(L("\u8BF7\u5148\u4FDD\u5B58\u6216\u53D6\u6D88\u6B63\u5728\u7F16\u8F91\u7684\u95EA\u5FF5", "Save or cancel your current edit first", "\u8ACB\u5148\u5132\u5B58\u6216\u53D6\u6D88\u7DE8\u8F2F"));
+    return true;
+  }
+  lock(value) {
+    this.saving = value;
+    this.input.parentElement.inert = value;
+    if (!value && !this.input.isConnected) this.slot.release();
+  }
+  validateSource(date) {
+    if (this.source && (this.input.value.includes("[[") || this.input.value.includes("]("))) {
+      const next = target(this.cfg, date, this.view.app.vault.configDir);
+      if (next.split("/").slice(0, -1).join("/") !== this.source.split("/").slice(0, -1).join("/"))
+        throw Error(L("\u5F52\u6863\u76EE\u5F55\u53D8\u5316\uFF0C\u8BF7\u79FB\u9664\u539F\u94FE\u63A5\u518D\u91CD\u65B0\u63D2\u5165", "Archive folder changed. Remove and reinsert links.", "\u6B78\u6A94\u76EE\u9304\u8B8A\u66F4\uFF0C\u8ACB\u79FB\u9664\u539F\u9023\u7D50\u518D\u91CD\u65B0\u63D2\u5165"));
+    }
+  }
+  filtering() {
+    return !!(this.search.value.trim() || this.date.value || this.tags.value || this.anniversary || this.review);
+  }
   reset() {
+    window.clearTimeout(this.timer);
     this.review = null;
     this.anniversary = false;
     this.limit = 40;
@@ -1149,6 +1299,9 @@ var Timeline = class {
     (_b = this.input) == null ? void 0 : _b.scrollIntoView({ block: "center" });
   }
   stop() {
+    var _a;
+    (_a = this.stash) == null ? void 0 : _a.call(this);
+    if (!this.saving) this.slot.release();
     window.clearTimeout(this.timer);
     if (this.renderer) this.view.removeChild(this.renderer);
     this.renderer = null;
@@ -1159,73 +1312,279 @@ var Timeline = class {
       await this.refresh();
       return true;
     } catch (e) {
-      new import_obsidian4.Notice(errorText(e));
+      new import_obsidian5.Notice(errorText(e));
       return false;
     }
   }
-  mount(root, foot, input) {
+  mount(root, foot, input, badges) {
     this.input = input;
     foot.addClass("fn-tools");
-    this.back = foot.createEl("input", {
+    const writing = foot.parentElement.createDiv({ cls: "fn-date-field fn-backdate", attr: { role: "group", "aria-label": L("\u8865\u8BB0", "Backdate", "\u88DC\u8A18") } });
+    foot.before(writing);
+    writing.hidden = true;
+    writing.createSpan({ text: L("\u8865\u8BB0\u81F3", "Backdate", "\u88DC\u8A18\u81F3") });
+    this.back = writing.createEl("input", {
       type: "date",
       attr: { "aria-label": L("\u8865\u8BB0\u65E5\u671F\uFF0C\u7559\u7A7A\u4E3A\u4ECA\u5929", "Backdate, blank for today", "\u88DC\u8A18\u65E5\u671F\uFF0C\u7559\u7A7A\u70BA\u4ECA\u5929") }
     });
-    const attach = (embed) => {
-      const app = this.view.app;
-      const pick = new class extends import_obsidian4.FuzzySuggestModal {
-        getItems() {
-          return app.vault.getFiles().filter((f) => embed ? f.extension !== "md" : f.extension === "md");
-        }
-        getItemText(f) {
-          return f.path;
-        }
-        onChooseItem(f) {
-          const link = app.fileManager.generateMarkdownLink(f, target(cfg, /* @__PURE__ */ new Date(), app.vault.configDir));
-          input.setRangeText(
-            (embed && !link.startsWith("!") ? "!" : "") + link,
-            input.selectionStart,
-            input.selectionEnd,
-            "end"
-          );
-          input.dispatchEvent(new Event("input"));
-          input.focus();
-        }
-      }(app);
-      const cfg = this.cfg;
-      pick.open();
+    this.time = writing.createEl("input", { type: "time", attr: { "aria-label": L("\u8865\u8BB0\u65F6\u95F4\uFF0C\u7559\u7A7A\u4E3A\u5F53\u524D\u65F6\u95F4", "Time, blank for now", "\u88DC\u8A18\u6642\u9593\uFF0C\u7559\u7A7A\u70BA\u76EE\u524D\u6642\u9593") } });
+    const app = this.view.app;
+    this.slot = new DraftSlot(app, "home");
+    const draft = this.slot.read();
+    if (draft) {
+      input.value = draft.text;
+      this.back.value = draft.date || "";
+      this.time.value = draft.time || "";
+      this.source = draft.source || "";
+      writing.hidden = !(this.time.value || this.back.value);
+    }
+    const persist = () => {
+      var _a;
+      if (!input.value.includes("[[") && !input.value.includes("](")) this.source = "";
+      this.slot.write(input.value ? { text: input.value, date: this.back.value, time: this.time.value, source: this.source } : null);
+      (_a = this.status) == null ? void 0 : _a.setText("");
     };
+    for (const el of [input, this.back, this.time]) el.addEventListener("input", persist);
+    const insertFile = (file, source, embed) => {
+      if (!input.isConnected || this.saving || source !== this.journal.destination(this.capture())) throw Error(L("\u5F55\u5165\u76EE\u6807\u5DF2\u53D8\u5316", "Destination changed", "\u9304\u5165\u76EE\u6A19\u5DF2\u8B8A\u66F4"));
+      this.validateSource(this.capture());
+      this.source = source;
+      const link = app.fileManager.generateMarkdownLink(file, source);
+      const supported = /^(png|jpe?g|gif|webp|avif|bmp|svg|pdf|mp3|m4a|ogg|wav|flac|webm|mp4|mov|mkv)$/i.test(file.extension);
+      input.setRangeText(
+        (embed && supported && !link.startsWith("!") ? "!" : "") + link,
+        input.selectionStart,
+        input.selectionEnd,
+        "end"
+      );
+      input.dispatchEvent(new Event("input"));
+      input.focus();
+    };
+    const attach = (embed) => {
+      const app2 = this.view.app;
+      let source;
+      try {
+        source = this.journal.destination(this.capture());
+      } catch (e) {
+        new import_obsidian5.Notice(errorText(e));
+        return;
+      }
+      try {
+        const items = app2.vault.getFiles().filter((f) => f.extension.toLowerCase() !== "md" === embed);
+        if (!items.length) {
+          new import_obsidian5.Notice(embed ? L("\u5E93\u4E2D\u8FD8\u6CA1\u6709\u9644\u4EF6\uFF0C\u8BF7\u4ECE\u8BBE\u5907\u6DFB\u52A0", "No attachments. Import from device.", "\u5EAB\u4E2D\u9084\u6C92\u6709\u9644\u4EF6\uFF0C\u8ACB\u5F9E\u88DD\u7F6E\u52A0\u5165") : L("\u6CA1\u6709\u53EF\u94FE\u63A5\u7684\u7B14\u8BB0", "No notes found", "\u6C92\u6709\u53EF\u9023\u7D50\u7684\u7B46\u8A18"));
+          return;
+        }
+        const pick = new class extends import_obsidian5.FuzzySuggestModal {
+          getItems() {
+            return items;
+          }
+          getItemText(f) {
+            return f.path;
+          }
+          onChooseItem(f) {
+            try {
+              insertFile(f, source, embed);
+            } catch (e) {
+              new import_obsidian5.Notice(errorText(e));
+            }
+          }
+        }(app2);
+        pick.open();
+      } catch (e) {
+        new import_obsidian5.Notice(errorText(e));
+      }
+    };
+    button(foot, L("\u63D2\u5165\u6807\u7B7E", "Add tag", "\u63D2\u5165\u6A19\u7C64"), () => {
+      const prefix = input.selectionStart && !/\s/.test(input.value[input.selectionStart - 1]) ? " #" : "#";
+      input.setRangeText(prefix, input.selectionStart, input.selectionStart, "end");
+      input.dispatchEvent(new Event("input"));
+      input.focus();
+    }, "hash");
     button(foot, L("\u63D2\u5165\u53CC\u94FE", "Link note", "\u63D2\u5165\u96D9\u93C8"), () => attach(false), "link");
-    button(
-      foot,
-      L("\u5D4C\u5165\u5E93\u5185\u9644\u4EF6", "Embed vault attachment", "\u5D4C\u5165\u5EAB\u5167\u9644\u4EF6"),
-      () => attach(true),
-      "paperclip"
-    );
+    const chooseLocal = (media, supplied) => {
+      try {
+        const source = this.journal.destination(this.capture());
+        this.validateSource(this.capture());
+        const picker = input.ownerDocument.createElement("input");
+        picker.type = "file";
+        picker.multiple = true;
+        if (media) picker.accept = "image/*,video/*";
+        picker.hidden = true;
+        foot.parentElement.appendChild(picker);
+        picker.oncancel = () => picker.remove();
+        const run = async () => {
+          const files = supplied || Array.from(picker.files || []);
+          picker.remove();
+          if (!files.length || clip.disabled || this.saving) return;
+          const original = input.value;
+          this.importing = clip.disabled = true;
+          input.readOnly = true;
+          const submit = foot.querySelector(".fn-submit-btn");
+          if (submit) submit.disabled = true;
+          let count = 0;
+          try {
+            for (const file of files) {
+              const draft2 = input.value;
+              const check = () => {
+                if (!input.isConnected || draft2 !== input.value || this.journal.busy || this.journal.closed || source !== target(this.cfg, this.capture(), app.vault.configDir))
+                  throw Error(L("\u9875\u9762\u6216\u8BB0\u5F55\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5", "Draft changed. Try again.", "\u9801\u9762\u6216\u8A18\u9304\u5DF2\u8B8A\u66F4\uFF0C\u8ACB\u91CD\u8A66"));
+              };
+              let saved;
+              try {
+                check();
+                if (file.size > 64 * 1024 * 1024) throw Error(L("\u5355\u4E2A\u9644\u4EF6\u4E0D\u80FD\u8D85\u8FC7 64 MiB\uFF1A", "64 MiB per attachment: ", "\u55AE\u4E00\u9644\u4EF6\u4E0D\u53EF\u8D85\u904E 64 MiB\uFF1A") + file.name);
+                if (!file.size) throw Error(L("\u6587\u4EF6\u4E3A\u7A7A", "Empty file", "\u6A94\u6848\u70BA\u7A7A"));
+                const name = file.name.replace(/[\\/:*?"<>|#^\[\]\x00-\x1f]/g, "_").replace(/^\.+/, "_").trim();
+                if (!name) throw Error(L("\u6587\u4EF6\u540D\u65E0\u6548", "Invalid filename", "\u6A94\u540D\u7121\u6548"));
+                const data = await file.arrayBuffer();
+                check();
+                const path = await app.fileManager.getAvailablePathForAttachment(name, source);
+                check();
+                if (path === source || path.split("/").some((part) => !part || part.startsWith(".") || part === app.vault.configDir) || app.vault.getAbstractFileByPath(path))
+                  throw Error(L("\u9644\u4EF6\u8DEF\u5F84\u4E0D\u53EF\u7528\uFF0C\u8BF7\u68C0\u67E5\u9644\u4EF6\u76EE\u5F55", "Check attachment location", "\u8ACB\u6AA2\u67E5\u9644\u4EF6\u76EE\u9304"));
+                saved = await app.vault.createBinary(path, data);
+                check();
+                insertFile(saved, source, true);
+                count++;
+              } catch (e) {
+                new import_obsidian5.Notice(saved ? L("\u9644\u4EF6\u5DF2\u4FDD\u5B58\u4F46\u672A\u63D2\u5165\uFF0C\u8BF7\u4ECE\u5E93\u5185\u9009\u62E9\uFF1A", "File saved. Select it in the vault: ", "\u9644\u4EF6\u5DF2\u5132\u5B58\u4F46\u672A\u63D2\u5165\uFF0C\u8ACB\u5F9E\u5EAB\u5167\u9078\u64C7\uFF1A") + saved.path : errorText(e));
+                break;
+              }
+            }
+          } finally {
+            this.importing = clip.disabled = input.readOnly = false;
+            if (submit) submit.disabled = false;
+            if (count && input.value !== original) new import_obsidian5.Notice(L("\u5DF2\u5B58\u5165\u5E93\uFF0C\u70B9\u51FB\u8BB0\u5F55\u4FDD\u5B58\u95EA\u5FF5\uFF1A", "Imported. Submit to save: ", "\u5DF2\u5B58\u5165\u5EAB\uFF0C\u9EDE\u64CA\u8A18\u9304\u5132\u5B58\u9583\u5FF5\uFF1A") + count + "/" + files.length);
+          }
+        };
+        picker.onchange = run;
+        if (supplied) void run();
+        else picker.click();
+      } catch (e) {
+        new import_obsidian5.Notice(errorText(e));
+      }
+    };
+    const clip = button(foot, L("\u6DFB\u52A0\u9644\u4EF6", "Add attachment", "\u52A0\u5165\u9644\u4EF6"), () => {
+      try {
+        const menu = new import_obsidian5.Menu();
+        menu.addItem((x) => x.setTitle(L("\u7167\u7247\u6216\u89C6\u9891", "Photo or video", "\u7167\u7247\u6216\u5F71\u7247")).setIcon("image").onClick(() => chooseLocal(true)));
+        menu.addItem((x) => x.setTitle(L("\u4ECE\u8BBE\u5907\u9009\u62E9\u6587\u4EF6", "Choose file from device", "\u5F9E\u88DD\u7F6E\u9078\u64C7\u6A94\u6848")).setIcon("file-plus").onClick(() => chooseLocal(false)));
+        menu.addItem((x) => x.setTitle(L("\u9009\u62E9\u5E93\u5185\u9644\u4EF6", "Existing vault attachment", "\u9078\u64C7\u5EAB\u5167\u9644\u4EF6")).setIcon("folder-open").onClick(() => attach(true)));
+        this.showMenu(menu, clip);
+      } catch (e) {
+        new import_obsidian5.Notice(errorText(e));
+      }
+    }, "paperclip");
+    input.addEventListener("paste", (e) => {
+      var _a;
+      const files = Array.from(((_a = e.clipboardData) == null ? void 0 : _a.files) || []);
+      if (files.length) {
+        e.preventDefault();
+        chooseLocal(false, files);
+      }
+    });
+    input.addEventListener("dragover", (e) => {
+      var _a;
+      if ((_a = e.dataTransfer) == null ? void 0 : _a.types.includes("Files")) e.preventDefault();
+    });
+    input.addEventListener("drop", (e) => {
+      var _a;
+      const files = Array.from(((_a = e.dataTransfer) == null ? void 0 : _a.files) || []);
+      if (files.length) {
+        e.preventDefault();
+        e.stopPropagation();
+        chooseLocal(false, files);
+      }
+    });
+    clip.setAttribute("aria-haspopup", "menu");
+    this.backToggle = button(foot, L("\u8865\u8BB0\u65E5\u671F", "Backdate", "\u88DC\u8A18\u65E5\u671F"), () => {
+      writing.hidden = !writing.hidden;
+      if (writing.hidden) {
+        this.time.value = this.back.value = "";
+        persist();
+      } else this.back.focus();
+      this.backToggle.setAttribute("aria-expanded", String(!writing.hidden));
+    }, "calendar-days");
+    this.backToggle.setAttribute("aria-expanded", String(!writing.hidden));
+    button(writing, L("\u53D6\u6D88\u8865\u8BB0", "Cancel backdate", "\u53D6\u6D88\u88DC\u8A18"), () => this.backToggle.click(), "x");
     const tools = root.createDiv({ cls: "fn-tools fn-filters" });
-    this.search = tools.createEl("input", {
+    root.prepend(tools);
+    button(tools, L("\u5199\u95EA\u5FF5", "Write", "\u5BEB\u9583\u5FF5"), () => this.focus(), "lightbulb");
+    const searchBox = tools.createDiv({ cls: "fn-searchbox" });
+    (0, import_obsidian5.setIcon)(searchBox.createSpan(), "search");
+    this.search = searchBox.createEl("input", {
       type: "search",
-      placeholder: L("\u641C\u7D22\u5168\u90E8\u8BB0\u5F55 / #\u6807\u7B7E", "Search history / #tag", "\u641C\u5C0B\u5168\u90E8\u8A18\u9304 / #\u6A19\u7C64")
+      placeholder: L("\u641C\u7D22\u95EA\u5FF5\u6216\u6807\u7B7E", "Search history / #tag", "\u641C\u5C0B\u9583\u5FF5\u6216\u6A19\u7C64")
     });
-    this.all = button(tools, L("\u5168\u90E8", "All"), () => {
-      this.reset();
-      void this.showAll();
+    this.all = button(badges, L("\u5168\u90E8\u95EA\u5FF5", "All notes", "\u5168\u90E8\u9583\u5FF5"), () => {
+      const menu = new import_obsidian5.Menu();
+      for (const key of ["all", "today", "week", "month"]) {
+        menu.addItem((item) => item.setTitle(this.rangeName(key)).setChecked(!this.filtering() && this.cfg.displayRange === key).onClick(() => {
+          void this.range(key);
+        }));
+      }
+      this.showMenu(menu, this.all);
     });
+    this.all.setAttribute("aria-haspopup", "menu");
+    this.all.addClass("fn-range");
+    const top = badges.parentElement;
+    const change = async (k, v) => {
+      try {
+        if (this.pref) await this.pref(k, v);
+        else this.cfg[k] = v;
+        this.sync();
+        if (k === "ascending") {
+          this.limit = 40;
+          if (!this.pref) void this.refresh();
+        }
+      } catch (e) {
+        new import_obsidian5.Notice(errorText(e));
+      }
+    };
+    const sort = button(top, L("\u5207\u6362\u65F6\u95F4\u987A\u5E8F", "Reverse order", "\u5207\u63DB\u6642\u9593\u9806\u5E8F"), () => change("ascending", !this.ascending), "arrow-down-wide-narrow");
+    const modes = top.createDiv({ cls: "fn-modes" });
+    const mode = (compact, name, icon) => button(modes, name, () => change("compact", compact), icon);
+    const cards = mode(false, L("\u5361\u7247", "Cards"), "layout-list"), list = mode(true, L("\u7D27\u51D1\u5217\u8868", "Compact list", "\u7DCA\u6E4A\u5217\u8868"), "list");
+    this.sync = () => {
+      var _a;
+      this.ascending = !!this.cfg.ascending;
+      this.compact = !!this.cfg.compact;
+      (_a = root.parentElement) == null ? void 0 : _a.toggleClass("fn-compact", this.compact);
+      cards.setAttribute("aria-pressed", String(!this.compact));
+      list.setAttribute("aria-pressed", String(this.compact));
+      sort.setAttribute("aria-pressed", String(this.ascending));
+      (0, import_obsidian5.setIcon)(sort, this.ascending ? "arrow-up-narrow-wide" : "arrow-down-wide-narrow");
+    };
+    this.sync();
+    button(top, L("\u5237\u65B0", "Refresh", "\u91CD\u65B0\u6574\u7406"), () => {
+      this.journal.clear();
+      void this.refresh();
+    }, "refresh-cw");
+    this.search.setAttribute("aria-label", this.search.placeholder);
     this.undo = button(
-      tools,
+      foot,
       L("\u64A4\u9500\u4E0A\u6B21\u66F4\u6539", "Undo last change", "\u5FA9\u539F\u4E0A\u6B21\u8B8A\u66F4"),
       () => this.run(() => this.journal.undo()),
       "undo-2"
     );
-    this.extra = root.createEl("details", { cls: "fn-explore" });
-    this.extra.createEl("summary", {
-      text: L("\u65E5\u671F\u3001\u6807\u7B7E\u4E0E\u56DE\u987E", "Dates, tags & review", "\u65E5\u671F\u3001\u6A19\u7C64\u8207\u56DE\u9867")
-    });
+    this.extra = root.createDiv({ cls: "fn-explore" });
+    this.extra.hidden = true;
+    const toggle = button(tools, L("\u7B5B\u9009\u4E0E\u56DE\u987E", "Filters and review", "\u7BE9\u9078\u8207\u56DE\u9867"), () => {
+      this.extra.hidden = !this.extra.hidden;
+      toggle.setAttribute("aria-expanded", String(!this.extra.hidden));
+    }, "sliders-horizontal");
+    toggle.setAttribute("aria-expanded", "false");
     const row = this.extra.createDiv({ cls: "fn-tools" });
-    this.date = row.createEl("input", {
+    const looking = row.createEl("label", { cls: "fn-date-field" });
+    looking.createSpan({ text: L("\u67E5\u770B", "View", "\u67E5\u770B") });
+    this.date = looking.createEl("input", {
       type: "date",
       attr: { "aria-label": L("\u7B5B\u9009\u65E5\u671F", "Filter date", "\u7BE9\u9078\u65E5\u671F") }
     });
-    this.tags = row.createEl("select", { attr: { "aria-label": L("\u6807\u7B7E", "Tags", "\u6A19\u7C64") } });
+    const tagField = row.createEl("label", { cls: "fn-date-field" });
+    tagField.createSpan({ text: L("\u6807\u7B7E", "Tags", "\u6A19\u7C64") });
+    this.tags = tagField.createEl("select", { attr: { "aria-label": L("\u6807\u7B7E", "Tags", "\u6A19\u7C64") } });
     const update = () => {
       this.limit = 40;
       this.review = null;
@@ -1247,13 +1606,28 @@ var Timeline = class {
       this.anniversary = true;
       void this.showAll();
     });
-    this.heat = this.extra.createDiv({ cls: "fn-heat" });
     this.label = root.createDiv({ cls: "fn-result" });
     this.status = foot.parentElement.createDiv({ cls: "fn-result", attr: { role: "status" } });
+    const showDestination = () => {
+      try {
+        this.status.setText(target(this.cfg, this.capture(), app.vault.configDir));
+      } catch (e) {
+        this.status.setText(errorText(e));
+      }
+    };
+    this.back.addEventListener("input", showDestination);
+    this.time.addEventListener("input", showDestination);
+    if (draft) this.status.setText(L("\u5DF2\u6062\u590D\u8349\u7A3F", "Draft restored", "\u5DF2\u6062\u5FA9\u8349\u7A3F"));
+  }
+  rangeName(key) {
+    return { all: L("\u5168\u90E8\u95EA\u5FF5", "All notes", "\u5168\u90E8\u9583\u5FF5"), today: L("\u4ECA\u65E5\u95EA\u5FF5", "Today", "\u4ECA\u65E5\u9583\u5FF5"), week: L("\u672C\u5468\u95EA\u5FF5", "This week", "\u672C\u9031\u9583\u5FF5"), month: L("\u672C\u6708\u95EA\u5FF5", "This month", "\u672C\u6708\u9583\u5FF5") }[key];
+  }
+  showMenu(menu, button2) {
+    const r = button2.getBoundingClientRect();
+    menu.showAtPosition({ x: r.left, y: r.bottom });
   }
   async showAll() {
-    if (this.cfg.displayRange === "all") await this.refresh();
-    else await this.range("all");
+    await this.refresh();
   }
   capture() {
     const now = /* @__PURE__ */ new Date();
@@ -1262,59 +1636,65 @@ var Timeline = class {
       const d = /* @__PURE__ */ new Date(this.back.value + "T12:00:00");
       now.setFullYear(d.getFullYear(), d.getMonth(), d.getDate());
     }
+    if (this.time.validity.badInput) throw Error(L("\u65F6\u95F4\u65E0\u6548", "Invalid time", "\u6642\u9593\u7121\u6548"));
+    if (this.time.value) {
+      const [h, m] = this.time.value.split(":").map(Number);
+      now.setHours(h, m, 0, 0);
+      if (now.getHours() !== h || now.getMinutes() !== m) throw Error(L("\u5F53\u5730\u4E0D\u5B58\u5728\u8BE5\u65F6\u95F4", "Invalid local time", "\u7576\u5730\u4E0D\u5B58\u5728\u8A72\u6642\u9593"));
+    }
+    if (this.back.value && day(now) !== this.back.value) throw Error(L("\u65E5\u671F\u65E0\u6548", "Invalid date", "\u65E5\u671F\u7121\u6548"));
     return now;
   }
   saved(d) {
+    this.slot.write(null);
+    this.time.value = this.source = "";
     this.back.value = "";
+    this.back.parentElement.hidden = true;
+    this.backToggle.setAttribute("aria-expanded", "false");
     this.status.setText(L("\u5DF2\u5199\u5165 ", "Saved to ", "\u5DF2\u5BEB\u5165 ") + target(this.cfg, d));
     this.reset();
   }
   filter(entries, base) {
+    this.sync();
     this.last = entries;
     this.undo.disabled = !this.journal.canUndo;
-    this.all.setAttribute("aria-pressed", String(this.cfg.displayRange === "all"));
+    this.undo.hidden = this.undo.disabled;
+    this.all.setText(this.filtering() ? L("\u7B5B\u9009\u7ED3\u679C", "Results", "\u7BE9\u9078\u7D50\u679C") : this.rangeName(this.cfg.displayRange));
+    (0, import_obsidian5.setIcon)(this.all.createSpan(), "chevron-down");
     if (this.renderer) this.view.removeChild(this.renderer);
-    this.renderer = this.view.addChild(new import_obsidian4.Component());
-    const tag = this.tags.value, available = /* @__PURE__ */ new Set(), counts = /* @__PURE__ */ new Map();
+    this.renderer = this.view.addChild(new import_obsidian5.Component());
+    const tag = this.tags.value, available = /* @__PURE__ */ new Set();
     const tags = (e) => {
       var _a;
       return ((_a = e.content.match(/(?:^|\s)#[\p{L}\p{N}_/-]+/gu)) == null ? void 0 : _a.map((s) => s.trim())) || [];
     };
     for (const e of entries) {
       for (const t of tags(e)) available.add(t);
-      counts.set(e.date, (counts.get(e.date) || 0) + 1);
     }
     this.tags.empty();
     this.tags.createEl("option", { text: L("\u6240\u6709\u6807\u7B7E", "Any tag", "\u6240\u6709\u6A19\u7C64"), value: "" });
     for (const t of [...available].sort()) this.tags.createEl("option", { text: t, value: t });
     this.tags.value = available.has(tag) ? tag : "";
-    this.heat.empty();
     const today = day(/* @__PURE__ */ new Date());
-    for (let i = 83; i >= 0; i--) {
-      const d = /* @__PURE__ */ new Date();
-      d.setDate(d.getDate() - i);
-      const key = day(d), n = counts.get(key) || 0;
-      const cell = button(this.heat, key + " \xB7 " + n, () => {
-        this.reset();
-        this.date.value = key;
-        void this.showAll();
-      });
-      cell.setText("");
-      cell.dataset.level = String(Math.min(n, 3));
-    }
-    const q = this.search.value.trim().toLowerCase(), r = this.review;
-    const out = base.filter(
-      (e) => (!q || (e.date + " " + e.time + " " + e.content).toLowerCase().includes(q)) && (!this.date.value || e.date === this.date.value) && (!this.tags.value || tags(e).includes(this.tags.value)) && (!this.anniversary || e.date < today && e.date.slice(5) === today.slice(5)) && (!r || e.filePath === r.filePath && e.line === r.line && e.content === r.content)
+    const q = this.search.value.trim().toLowerCase().split(/\s+/).filter(Boolean), r = this.review;
+    const out = (this.filtering() ? entries : base).filter(
+      (e) => (!q.length || q.every((word) => (e.date + " " + e.time + " " + e.content).toLowerCase().includes(word))) && (!this.date.value || e.date === this.date.value) && (!this.tags.value || tags(e).includes(this.tags.value)) && (!this.anniversary || e.date < today && e.date.slice(5) === today.slice(5)) && (!r || e.filePath === r.filePath && e.line === r.line && e.content === r.content)
     );
     this.label.setText(
       [
+        this.filtering() ? L("\u4E34\u65F6\u7B5B\u9009 \xB7 \u5168\u90E8\u8BB0\u5F55", "Filtering all entries", "\u66AB\u6642\u7BE9\u9078 \xB7 \u5168\u90E8\u8A18\u9304") : "",
         this.anniversary ? L("\u5F80\u5E74\u4ECA\u65E5", "On this day") : r ? L("\u968F\u673A\u56DE\u987E", "Random", "\u96A8\u6A5F\u56DE\u9867") : "",
+        this.filtering() ? String(out.length) : "",
         this.date.value,
         this.tags.value
       ].filter(Boolean).join(" \xB7 ")
     );
+    if (this.filtering()) button(this.label, L("\u6E05\u9664", "Clear", "\u6E05\u9664"), () => {
+      this.reset();
+      void this.refresh();
+    });
     this.more = out.length > this.limit;
-    return out;
+    return this.ascending ? out.reverse() : out;
   }
   page(entries) {
     return entries.slice(0, this.limit);
@@ -1326,71 +1706,159 @@ var Timeline = class {
         void this.refresh();
       });
   }
-  render(col, e) {
+  render(col, e, locate) {
+    const head = col.createDiv({ cls: "fn-entry-head" });
+    head.createSpan({ cls: "fn-item-time", text: e.time });
+    const more = button(head, L("\u66F4\u591A\u64CD\u4F5C", "More actions"), () => {
+      if (this.finishFirst()) return;
+      const menu = new import_obsidian5.Menu();
+      menu.addItem((x) => x.setTitle(L("\u7F16\u8F91", "Edit", "\u7DE8\u8F2F")).setIcon("pencil").onClick(() => this.editHere(col, body, more, e)));
+      menu.addItem((x) => x.setTitle(L("\u5B9A\u4F4D\u539F\u6587", "Show in file")).setIcon("external-link").onClick(() => {
+        void locate();
+      }));
+      menu.addSeparator();
+      menu.addItem((x) => x.setTitle(L("\u5220\u9664", "Delete", "\u522A\u9664")).setIcon("trash-2").onClick(() => this.confirmDelete(e)));
+      this.showMenu(menu, more);
+    }, "ellipsis");
+    more.setAttribute("aria-haspopup", "menu");
     const body = col.createDiv({ cls: "fn-item-content markdown-rendered" });
-    void import_obsidian4.MarkdownRenderer.render(this.view.app, e.content, body, e.filePath, this.renderer).catch(
+    void import_obsidian5.MarkdownRenderer.render(this.view.app, e.content, body, e.filePath, this.renderer).catch(
       () => body.setText(e.content)
     );
-    const tools = col.createDiv({ cls: "fn-row-actions" });
-    button(tools, L("\u7F16\u8F91", "Edit", "\u7DE8\u8F2F"), () => this.dialog(e, false), "pencil");
-    button(tools, L("\u5220\u9664", "Delete", "\u522A\u9664"), () => this.dialog(e, true), "trash-2");
   }
-  dialog(e, del) {
-    const self = this, dialog = new class extends import_obsidian4.Modal {
+  editHere(col, body, more, e) {
+    var _a;
+    if (!col.isConnected || this.finishFirst()) return;
+    const app = this.view.app;
+    if (!pendingEdits.has(app)) pendingEdits.set(app, /* @__PURE__ */ new Map());
+    const drafts = pendingEdits.get(app);
+    const key = JSON.stringify([e.filePath, e.date, e.time, e.line, e.content]);
+    const box = col.createDiv({ cls: "fn-inline-editor" });
+    const input = this.editor = box.createEl("textarea", { cls: "fn-inline-input", attr: { rows: "2", "aria-label": L("\u7F16\u8F91\u95EA\u5FF5", "Edit entry", "\u7DE8\u8F2F\u9583\u5FF5") } });
+    input.value = (_a = drafts.get(key)) != null ? _a : e.content;
+    this.stash = () => {
+      if (input.value !== e.content) drafts.set(key, input.value);
+      else drafts.delete(key);
+    };
+    const error = box.createDiv({ cls: "fn-inline-error", attr: { role: "status" } });
+    const actions = box.createDiv({ cls: "fn-inline-actions" });
+    const top = col.closest(".fn-homepage");
+    const bar = top == null ? void 0 : top.querySelector(".fn-sticky-top");
+    if (bar) bar.inert = true;
+    col.addClass("fn-editing");
+    body.hidden = true;
+    more.hidden = true;
+    let busy = false, until = 0;
+    const close = () => {
+      drafts.delete(key);
+      this.stash = void 0;
+      this.editor = void 0;
+      if (bar) bar.inert = false;
+      box.remove();
+      body.hidden = more.hidden = false;
+      col.removeClass("fn-editing");
+      if (col.isConnected) void this.refresh();
+    };
+    const cancel = button(actions, L("\u53D6\u6D88", "Cancel"), () => {
+      if (busy) return;
+      if (input.value !== e.content && Date.now() > until) {
+        until = Date.now() + 4e3;
+        error.setText(L("\u518D\u6309\u4E00\u6B21\u53D6\u6D88\uFF0C\u653E\u5F03\u672C\u6B21\u4FEE\u6539", "Cancel again to discard your changes", "\u518D\u6B21\u53D6\u6D88\u4EE5\u653E\u68C4\u4FEE\u6539"));
+        return;
+      }
+      close();
+    });
+    const save = button(actions, L("\u4FDD\u5B58", "Save", "\u5132\u5B58"), async () => {
+      if (busy || !col.isConnected) return;
+      if (input.value === e.content) {
+        close();
+        return;
+      }
+      if (!input.value.trim()) {
+        error.setText(L("\u6B63\u6587\u4E0D\u80FD\u4E3A\u7A7A", "Enter some text", "\u6B63\u6587\u4E0D\u80FD\u70BA\u7A7A"));
+        input.focus();
+        return;
+      }
+      busy = input.readOnly = save.disabled = cancel.disabled = true;
+      try {
+        await this.journal.edit(e, input.value);
+      } catch (err) {
+        busy = input.readOnly = save.disabled = cancel.disabled = false;
+        error.setText(errorText(err));
+        input.focus();
+        return;
+      }
+      this.review = null;
+      body.setText(input.value);
+      close();
+    });
+    save.addClass("mod-cta");
+    const resize = () => {
+      var _a2, _b, _c;
+      if ((_c = (_b = (_a2 = input.ownerDocument.defaultView) == null ? void 0 : _a2.CSS) == null ? void 0 : _b.supports) == null ? void 0 : _c.call(_b, "field-sizing", "content")) return;
+      input.style.height = "auto";
+      input.style.height = input.scrollHeight + 1 + "px";
+    };
+    input.oninput = () => {
+      until = 0;
+      error.setText("");
+      resize();
+    };
+    input.onkeydown = (ev) => {
+      if (ev.isComposing || ev.repeat) return;
+      if (ev.key === "Escape" || (ev.ctrlKey || ev.metaKey) && ev.key === "Enter") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        (ev.key === "Escape" ? cancel : save).click();
+      }
+    };
+    resize();
+    input.focus({ preventScroll: true });
+    input.setSelectionRange(input.value.length, input.value.length);
+    box.scrollIntoView({ block: "nearest" });
+  }
+  confirmDelete(e) {
+    const dialog = new class extends import_obsidian5.Modal {
       constructor() {
         super(...arguments);
         this.busy = false;
-        this.done = false;
-        this.until = 0;
       }
       close() {
-        if (this.busy) return;
-        if (!this.done && this.draft && this.draft.value !== e.content && Date.now() > this.until) {
-          this.until = Date.now() + 4e3;
-          new import_obsidian4.Notice(L("\u518D\u5173\u95ED\u4E00\u6B21\u653E\u5F03\u4FEE\u6539", "Close again to discard edits", "\u518D\u6B21\u95DC\u9589\u653E\u68C4\u4FEE\u6539"));
-          return;
-        }
-        super.close();
+        if (!this.busy) super.close();
       }
     }(this.view.app);
     dialog.open();
-    dialog.titleEl.setText(
-      (del ? L("\u786E\u8BA4\u5220\u9664\uFF1F", "Delete entry?", "\u78BA\u8A8D\u522A\u9664\uFF1F") : L("\u7F16\u8F91", "Edit", "\u7DE8\u8F2F")) + " \xB7 " + e.date + " " + e.time
-    );
+    dialog.titleEl.setText(L("\u786E\u8BA4\u5220\u9664\uFF1F", "Delete entry?", "\u78BA\u8A8D\u522A\u9664\uFF1F") + " \xB7 " + e.date + " " + e.time);
     const el = dialog.contentEl;
     el.createEl("small", { text: e.filePath });
-    if (del) el.createEl("pre", { cls: "fn-preview", text: e.content });
-    else {
-      dialog.draft = el.createEl("textarea", { cls: "fn-draft" });
-      dialog.draft.value = e.content;
-      dialog.draft.focus();
-    }
+    el.createEl("pre", { cls: "fn-preview", text: e.content });
     const footer = el.createDiv({ cls: "fn-tools" });
     button(footer, L("\u53D6\u6D88", "Cancel"), () => dialog.close());
-    const submit = button(footer, del ? L("\u5220\u9664", "Delete", "\u522A\u9664") : L("\u4FDD\u5B58", "Save", "\u5132\u5B58"), async () => {
+    const submit = button(footer, L("\u5220\u9664", "Delete", "\u522A\u9664"), async () => {
       if (dialog.busy) return;
       dialog.busy = submit.disabled = true;
       try {
-        await self.journal.edit(e, del ? null : dialog.draft.value);
-        dialog.done = true;
-        self.review = null;
-        void self.refresh();
+        await this.journal.edit(e, null);
       } catch (err) {
-        new import_obsidian4.Notice(errorText(err));
+        new import_obsidian5.Notice(errorText(err));
+        return;
       } finally {
         dialog.busy = submit.disabled = false;
-        if (dialog.done) dialog.close();
       }
+      dialog.close();
+      this.review = null;
+      void this.refresh();
     });
-    submit.addClass(del ? "mod-warning" : "mod-cta");
+    submit.addClass("mod-warning");
   }
 };
 
 // src/homepage-view.ts
 var VIEW_TYPE_HOMEPAGE = "fleeting-notes-homepage";
-var HomepageView = class extends import_obsidian5.ItemView {
-  constructor(leaf, noteManager, settings, onSaveSettings) {
+var HomepageView = class extends import_obsidian6.ItemView {
+  constructor(leaf, noteManager, settings, onSaveSettings, pref) {
     super(leaf);
+    this.pref = pref;
     this.resizeObserver = null;
     this.rendering = false;
     this.submitLocked = false;
@@ -1473,12 +1941,12 @@ var HomepageView = class extends import_obsidian5.ItemView {
     this.updateNarrowClass(root);
     const stickyTop = root.createDiv({ cls: "fn-sticky-top" });
     const topbar = stickyTop.createDiv({ cls: "fn-topbar" });
-    const dateWrap = topbar.createDiv({ cls: "fn-topbar-date" });
-    this.headerDate = dateWrap.createSpan({ cls: "fn-header-date" });
     const badges = topbar.createDiv({ cls: "fn-badges", attr: { role: "group", "aria-label": tr("settings.range.name") } });
-    this.todayBadge = this.createRangePill(badges, "today", tr("view.badge.today", { n: 0 }));
-    this.weekBadge = this.createRangePill(badges, "week", tr("view.badge.week", { n: 0 }));
-    this.monthBadge = this.createRangePill(badges, "month", tr("view.badge.month", { n: 0 }));
+    if (!(this.noteManager instanceof Journal)) {
+      this.todayBadge = this.createRangePill(badges, "today", tr("settings.range.today"));
+      this.weekBadge = this.createRangePill(badges, "week", tr("settings.range.week"));
+      this.monthBadge = this.createRangePill(badges, "month", tr("settings.range.month"));
+    }
     const composer = root.createDiv({ cls: "fn-composer" });
     const textArea = composer.createEl("textarea", {
       cls: "fn-input",
@@ -1486,16 +1954,22 @@ var HomepageView = class extends import_obsidian5.ItemView {
     });
     const composerFoot = composer.createDiv({ cls: "fn-composer-foot" });
     if (this.noteManager instanceof Journal) {
-      this.timeline = new Timeline(this, this.noteManager, this.settings, () => this.refreshContent(), (r) => this.setDisplayRange(r));
-      this.timeline.mount(root, composerFoot, textArea);
+      this.timeline = new Timeline(this, this.noteManager, this.settings, () => this.refreshContent(), (r) => this.setDisplayRange(r), this.pref);
+      this.timeline.mount(stickyTop, composerFoot, textArea, badges);
     }
     const submitBtn = composerFoot.createEl("button", { cls: "fn-submit-btn", attr: { type: "button" } });
     submitBtn.createSpan({ text: tr("view.submit") });
     const autoResize = () => {
+      var _a, _b, _c, _d, _e;
+      const win = (_a = textArea.ownerDocument) == null ? void 0 : _a.defaultView;
+      if ((_c = (_b = win == null ? void 0 : win.CSS) == null ? void 0 : _b.supports) == null ? void 0 : _c.call(_b, "field-sizing", "content")) return;
+      const top = textArea.scrollTop;
       textArea.style.removeProperty("height");
       const h = textArea.scrollHeight;
-      textArea.toggleClass("fn-input-scrollable", h > 150);
-      textArea.setCssProps({ height: Math.min(h, 150) + "px" });
+      const max = parseFloat(((_e = (_d = win == null ? void 0 : win.getComputedStyle) == null ? void 0 : _d.call(win, textArea)) == null ? void 0 : _e.maxHeight) || "") || 150;
+      textArea.toggleClass("fn-input-scrollable", h > max);
+      textArea.setCssProps({ height: Math.min(h + 1, max) + "px" });
+      if (h > max) textArea.scrollTop = top;
     };
     this._autoResize = autoResize;
     submitBtn.addEventListener("click", () => {
@@ -1503,7 +1977,7 @@ var HomepageView = class extends import_obsidian5.ItemView {
     });
     textArea.addEventListener("input", autoResize);
     textArea.addEventListener("keydown", (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+      if (!e.isComposing && !e.repeat && (e.ctrlKey || e.metaKey) && e.key === "Enter") {
         e.preventDefault();
         void this.handleSubmit(textArea);
       }
@@ -1526,21 +2000,18 @@ var HomepageView = class extends import_obsidian5.ItemView {
   }
   async setDisplayRange(range) {
     var _a;
-    if (range !== "all") (_a = this.timeline) == null ? void 0 : _a.reset();
-    if (this.settings.displayRange === range) return this.refreshContent();
-    this.settings.displayRange = range;
-    if (this.todayBadge) this.todayBadge.setAttribute("aria-pressed", String(range === "today"));
-    if (this.weekBadge) this.weekBadge.setAttribute("aria-pressed", String(range === "week"));
-    if (this.monthBadge) this.monthBadge.setAttribute("aria-pressed", String(range === "month"));
-    await this.refreshContent();
-    if (this.onSaveSettings) {
-      void Promise.resolve(this.onSaveSettings()).catch((e) => {
-        console.error("FleetingNotes save displayRange failed:", e);
-      });
+    try {
+      if (this.onSaveSettings) await this.onSaveSettings(range);
+      this.settings.displayRange = range;
+      (_a = this.timeline) == null ? void 0 : _a.reset();
+    } catch (e) {
+      new import_obsidian6.Notice(errorText(e, tr("notice.saveSettingsFailed")));
     }
+    await this.refreshContent();
   }
   async refreshContent() {
-    var _a, _b, _c;
+    var _a, _b, _c, _d, _e, _f, _g;
+    if ((_a = this.timeline) == null ? void 0 : _a.editing) return;
     if (this.rendering) {
       this.pendingRefresh = true;
       return;
@@ -1548,18 +2019,9 @@ var HomepageView = class extends import_obsidian5.ItemView {
     this.rendering = true;
     try {
       const entries = await this.noteManager.getRecentEntries();
+      if ((_b = this.timeline) == null ? void 0 : _b.editing) return;
       const now = /* @__PURE__ */ new Date();
       const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-      if (this.headerDate) {
-        this.headerDate.setText(tr("view.headerDate", {
-          month: tr(`month.${now.getMonth() + 1}`),
-          day: now.getDate(),
-          weekday: tr(`weekday.${now.getDay()}`)
-        }));
-      }
-      const todayCount = entries.filter((e) => e.date === todayStr).length;
-      if (this.todayBadge)
-        this.todayBadge.setText(tr("view.badge.today", { n: todayCount }));
       const weekStart = new Date(now);
       const daysFromMonday = now.getDay() === 0 ? 6 : now.getDay() - 1;
       weekStart.setDate(now.getDate() - daysFromMonday);
@@ -1567,14 +2029,8 @@ var HomepageView = class extends import_obsidian5.ItemView {
       const sunday = new Date(weekStart);
       sunday.setDate(sunday.getDate() + 6);
       const weekEndStr = this.noteManager instanceof Journal ? this.noteManager.getTodayStr(sunday) : todayStr;
-      const weekCount = entries.filter((e) => e.date >= weekStartStr && e.date <= weekEndStr).length;
-      if (this.weekBadge)
-        this.weekBadge.setText(tr("view.badge.week", { n: weekCount }));
       const monthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-      const monthCount = entries.filter((e) => e.date.startsWith(monthStr)).length;
-      if (this.monthBadge)
-        this.monthBadge.setText(tr("view.badge.month", { n: monthCount }));
-      const activeRange = this.settings.displayRange;
+      const activeRange = ((_c = this.timeline) == null ? void 0 : _c.filtering()) ? "all" : this.settings.displayRange;
       if (this.todayBadge) {
         this.todayBadge.toggleClass("is-active", activeRange === "today");
         this.todayBadge.setAttribute("aria-pressed", String(activeRange === "today"));
@@ -1601,7 +2057,7 @@ var HomepageView = class extends import_obsidian5.ItemView {
       if (filtered.length === 0) {
         const empty = this.listEl.createDiv({ cls: "fn-empty" });
         const emptyIcon = empty.createDiv({ cls: "fn-empty-icon" });
-        (0, import_obsidian5.setIcon)(emptyIcon, "sparkles");
+        (0, import_obsidian6.setIcon)(emptyIcon, "sparkles");
         if (entries.length === 0) {
           empty.createDiv({ cls: "fn-empty-text", text: tr("view.empty.title") });
           empty.createDiv({ cls: "fn-empty-sub", text: tr("view.empty.sub") });
@@ -1613,7 +2069,7 @@ var HomepageView = class extends import_obsidian5.ItemView {
         let lastDate = "";
         let dayBody = null;
         let animateFirst = this._animateNextTop;
-        for (const entry of (_b = (_a = this.timeline) == null ? void 0 : _a.page(filtered)) != null ? _b : filtered) {
+        for (const entry of (_e = (_d = this.timeline) == null ? void 0 : _d.page(filtered)) != null ? _e : filtered) {
           if (entry.date !== lastDate) {
             const day2 = this.listEl.createDiv({ cls: "fn-day" });
             const dayHead = day2.createDiv({ cls: "fn-day-head" });
@@ -1621,16 +2077,10 @@ var HomepageView = class extends import_obsidian5.ItemView {
             const yesterday = new Date(now);
             yesterday.setDate(yesterday.getDate() - 1);
             const yesterdayStr = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, "0")}-${String(yesterday.getDate()).padStart(2, "0")}`;
-            if (entry.date === todayStr) {
-              day2.addClass("fn-day-current");
-              chip.createSpan({ cls: "fn-day-rel", text: tr("view.today") });
-              chip.createSpan({ cls: "fn-day-date", text: entry.date });
-            } else if (entry.date === yesterdayStr) {
-              chip.createSpan({ cls: "fn-day-rel", text: tr("view.yesterday") });
-              chip.createSpan({ cls: "fn-day-date", text: entry.date });
-            } else {
-              chip.createSpan({ text: entry.date });
-            }
+            const [y, m, d] = entry.date.split("-").map(Number);
+            const weekday = tr(`weekday.${new Date(y, m - 1, d).getDay()}`);
+            const label = entry.date === todayStr ? tr("view.today") : entry.date === yesterdayStr ? tr("view.yesterday") : L(`${y}\u5E74${m}\u6708${d}\u65E5`, entry.date);
+            chip.createSpan({ text: label + " \xB7 " + weekday });
             dayHead.createDiv({ cls: "fn-day-line" });
             dayBody = day2.createDiv({ cls: "fn-day-list" });
             lastDate = entry.date;
@@ -1638,13 +2088,16 @@ var HomepageView = class extends import_obsidian5.ItemView {
           if (!dayBody) continue;
           const item = dayBody.createDiv({ cls: animateFirst ? "fn-item fn-item-enter" : "fn-item" });
           animateFirst = false;
+          if (this.timeline) {
+            this.timeline.render(item, entry, () => this.navigateToEntry(entry.filePath, entry.line, entry));
+            continue;
+          }
           const contentCol = item.createDiv({ cls: "fn-item-content-col" });
-          if (this.timeline) this.timeline.render(contentCol, entry);
-          else contentCol.createDiv({ cls: "fn-item-content", text: entry.content });
+          contentCol.createDiv({ cls: "fn-item-content", text: entry.content });
           const rightCol = item.createDiv({ cls: "fn-item-right-col" });
           rightCol.createSpan({ cls: "fn-item-time", text: entry.time });
           const goBtn = rightCol.createEl("button", { cls: "fn-goto-btn", attr: { type: "button" } });
-          (0, import_obsidian5.setIcon)(goBtn, "external-link");
+          (0, import_obsidian6.setIcon)(goBtn, "external-link");
           goBtn.setAttribute("aria-label", tr("view.goto"));
           goBtn.setAttribute("title", tr("view.goto"));
           goBtn.addEventListener("click", (e) => {
@@ -1652,9 +2105,10 @@ var HomepageView = class extends import_obsidian5.ItemView {
             void this.navigateToEntry(entry.filePath, entry.line, entry);
           });
         }
-        (_c = this.timeline) == null ? void 0 : _c.footer(this.listEl);
+        (_f = this.timeline) == null ? void 0 : _f.footer(this.listEl);
       }
     } catch (e) {
+      if ((_g = this.timeline) == null ? void 0 : _g.editing) return;
       console.error("FleetingNotes refreshContent failed:", e);
       if (this.listEl) {
         this.listEl.empty();
@@ -1674,20 +2128,20 @@ var HomepageView = class extends import_obsidian5.ItemView {
   async navigateToEntry(filePath, line, entry) {
     const gen = ++this._focusSeq;
     const file = this.app.vault.getAbstractFileByPath(filePath);
-    if (!(file instanceof import_obsidian5.TFile)) {
-      new import_obsidian5.Notice(tr("notice.fileMissing"));
+    if (!(file instanceof import_obsidian6.TFile)) {
+      new import_obsidian6.Notice(tr("notice.fileMissing"));
       return;
     }
     try {
       const resolved = await this.resolveEntryLine(file, line, entry);
       if (gen !== this._focusSeq) return;
       if (resolved < 0) {
-        new import_obsidian5.Notice(tr("notice.locateFailed"));
+        new import_obsidian6.Notice(tr("notice.locateFailed"));
       }
       const markdownLeaves = this.app.workspace.getLeavesOfType("markdown");
       let leaf = markdownLeaves.find((l) => {
         var _a;
-        return l.view instanceof import_obsidian5.MarkdownView && ((_a = l.view.file) == null ? void 0 : _a.path) === filePath;
+        return l.view instanceof import_obsidian6.MarkdownView && ((_a = l.view.file) == null ? void 0 : _a.path) === filePath;
       });
       if (!leaf) {
         leaf = this.app.workspace.getLeaf(false);
@@ -1696,12 +2150,12 @@ var HomepageView = class extends import_obsidian5.ItemView {
       await this.app.workspace.revealLeaf(leaf);
       if (gen !== this._focusSeq || resolved < 0) return;
       const view = leaf.view;
-      if (view instanceof import_obsidian5.MarkdownView) {
+      if (view instanceof import_obsidian6.MarkdownView) {
         await this.focusLineWhenReady(view, resolved, filePath, gen);
       }
     } catch (e) {
       console.error("FleetingNotes navigateToEntry failed:", e);
-      new import_obsidian5.Notice(tr("notice.openCurrentFailed", { msg: errorText(e) }));
+      new import_obsidian6.Notice(tr("notice.openCurrentFailed", { msg: errorText(e) }));
     }
   }
   async resolveEntryLine(file, line, entry) {
@@ -1749,8 +2203,8 @@ var HomepageView = class extends import_obsidian5.ItemView {
     return false;
   }
   async handleSubmit(textArea) {
-    var _a;
-    if (this.submitLocked) return;
+    var _a, _b;
+    if (this.submitLocked || ((_a = this.timeline) == null ? void 0 : _a.importing)) return;
     const text = textArea.value.trim();
     if (!text) {
       textArea.addClass("fn-input-error");
@@ -1761,25 +2215,39 @@ var HomepageView = class extends import_obsidian5.ItemView {
       }, 1500);
       return;
     }
+    if (this.timeline && this.noteManager instanceof Journal) {
+      const tl = this.timeline;
+      this.submitLocked = true;
+      tl.lock(true);
+      try {
+        const date = tl.capture();
+        tl.validateSource(date);
+        await this.noteManager.appendEntry(text, date);
+        textArea.value = "";
+        tl.saved(date);
+        (_b = this._autoResize) == null ? void 0 : _b.call(this);
+      } catch (e) {
+        new import_obsidian6.Notice(errorText(e));
+        return;
+      } finally {
+        this.submitLocked = false;
+        tl.lock(false);
+      }
+      if (this.timeline === tl) await this.refreshContent();
+      return;
+    }
     this.submitLocked = true;
     textArea.value = "";
     if (this._autoResize) this._autoResize();
     let saved = false;
     try {
-      if (this.timeline && this.noteManager instanceof Journal) {
-        const date = this.timeline.capture();
-        await this.noteManager.appendEntry(text, date);
-        saved = true;
-        (_a = this.timeline) == null ? void 0 : _a.saved(date);
-      } else {
-        await this.noteManager.appendEntry(text);
-        saved = true;
-      }
+      await this.noteManager.appendEntry(text);
+      saved = true;
     } catch (e) {
       textArea.value = textArea.value ? `${text}
 ${textArea.value}` : text;
       if (this._autoResize) this._autoResize();
-      new import_obsidian5.Notice(tr("notice.saveFailed", { msg: errorText(e, tr("notice.retry")) }));
+      new import_obsidian6.Notice(tr("notice.saveFailed", { msg: errorText(e, tr("notice.retry")) }));
     } finally {
       this.submitLocked = false;
     }
@@ -1795,16 +2263,33 @@ ${textArea.value}` : text;
 };
 
 // src/settings.ts
-var import_obsidian6 = require("obsidian");
-var FleetingSettingTab = class extends import_obsidian6.PluginSettingTab {
+var import_obsidian7 = require("obsidian");
+var FleetingSettingTab = class extends import_obsidian7.PluginSettingTab {
   constructor(app, plugin) {
     super(app, plugin);
     this.plugin = plugin;
   }
   getSettingDefinitions() {
     const p = this.plugin;
+    const preference = (key, name, off, on) => ({
+      name,
+      render: (row) => {
+        row.addDropdown((d) => d.addOptions({ false: off, true: on }).setValue(String(!!p.settings[key])).onChange(async (value) => {
+          d.setDisabled(true);
+          try {
+            await p.preference(key, value === "true");
+          } catch (e) {
+            d.setValue(String(!!p.settings[key]));
+            new import_obsidian7.Notice(errorText(e));
+          } finally {
+            d.setDisabled(false);
+          }
+        }));
+      }
+    });
     return [
       { name: tr("settings.range.name"), render: (row) => {
+        row.setDesc(L("\u4E0E\u4E3B\u9875\u8303\u56F4\u540C\u6B65\u3002\u641C\u7D22\u3001\u65E5\u671F\u548C\u6807\u7B7E\u7B5B\u9009\u4EC5\u4E34\u65F6\u67E5\u770B\u5168\u90E8\u8BB0\u5F55\u3002", "Synced with the home view. Search and filters temporarily use all entries.", "\u8207\u4E3B\u9801\u7BC4\u570D\u540C\u6B65\u3002\u641C\u5C0B\u3001\u65E5\u671F\u8207\u6A19\u7C64\u7BE9\u9078\u50C5\u66AB\u6642\u67E5\u770B\u5168\u90E8\u8A18\u9304\u3002"));
         row.addDropdown((d) => {
           d.addOptions({ all: L("\u5168\u90E8", "All"), today: tr("settings.range.today"), week: tr("settings.range.week"), month: tr("settings.range.month") }).setValue(p.settings.displayRange).onChange(async (v) => {
             d.setDisabled(true);
@@ -1812,26 +2297,28 @@ var FleetingSettingTab = class extends import_obsidian6.PluginSettingTab {
               await p.saveRange(v);
             } catch (e) {
               d.setValue(p.settings.displayRange);
-              new import_obsidian6.Notice(errorText(e));
+              new import_obsidian7.Notice(errorText(e));
             } finally {
               d.setDisabled(false);
             }
           });
         });
       } },
-      { name: L("\u6570\u636E\u4E0E\u5B58\u50A8", "Data and storage", "\u8CC7\u6599\u8207\u5132\u5B58"), render: (row) => {
+      { name: L("Journal \u5B58\u50A8\u4E0E\u683C\u5F0F", "Journal storage and format", "Journal \u5132\u5B58\u8207\u683C\u5F0F"), render: (row) => {
         row.settingEl.addClass("fn-destination");
         const refresh = () => {
           try {
             const path = target(p.settings, /* @__PURE__ */ new Date(), p.app.vault.configDir);
-            row.setDesc(p.settings.configured ? path : L("\u5F85\u914D\u7F6E", "Not configured", "\u5F85\u8A2D\u5B9A") + ": " + path);
+            const s = p.settings;
+            const conflict = s.confirmedPattern !== pattern(s) && alternative(p.app.vault, s, /* @__PURE__ */ new Date());
+            row.setDesc(conflict ? L("\u6682\u505C\u65B0\u5EFA\uFF0C\u8BF7\u8BC6\u522B\u5E76\u786E\u8BA4\u6587\u4EF6\u540D\uFF1A", "Creation paused. Check filenames: ", "\u66AB\u505C\u65B0\u589E\uFF0C\u8ACB\u8FA8\u8B58\u4E26\u78BA\u8A8D\u6A94\u540D\uFF1A") + path + " \u2194 " + conflict : "");
           } catch (e) {
             row.setDesc(errorText(e));
           }
         };
         refresh();
         row.addButton((btn) => btn.setButtonText(L("\u66F4\u6539", "Change", "\u8B8A\u66F4")).onClick(() => {
-          const modal = new class extends import_obsidian6.Modal {
+          const modal = new class extends import_obsidian7.Modal {
             close() {
               if (!this.contentEl.inert) super.close();
             }
@@ -1844,18 +2331,23 @@ var FleetingSettingTab = class extends import_obsidian6.PluginSettingTab {
           modal.onOpen = () => this.storage(modal, refresh);
           modal.open();
         }));
-      } }
+      } },
+      preference("quickRibbon", L("\u5FEB\u6377\u680F\u5165\u53E3", "Ribbon action", "\u5FEB\u6377\u6B04\u5165\u53E3"), L("\u6253\u5F00\u4E3B\u9875", "Home", "\u958B\u555F\u4E3B\u9801"), L("\u5FEB\u901F\u8BB0\u5F55", "Quick capture", "\u5FEB\u901F\u8A18\u9304")),
+      preference("compact", L("\u4E3B\u9875\u5E03\u5C40", "Home layout", "\u4E3B\u9801\u4F48\u5C40"), L("\u5361\u7247", "Cards"), L("\u7D27\u51D1\u5217\u8868", "Compact list", "\u7DCA\u6E4A\u5217\u8868")),
+      preference("ascending", L("\u65F6\u95F4\u987A\u5E8F", "Time order", "\u6642\u9593\u9806\u5E8F"), L("\u6700\u65B0\u5728\u524D", "Newest first"), L("\u6700\u65E9\u5728\u524D", "Oldest first"))
     ];
   }
   display() {
     this.containerEl.empty();
-    for (const def of this.getSettingDefinitions()) def.render(new import_obsidian6.Setting(this.containerEl).setName(def.name));
+    for (const def of this.getSettingDefinitions()) def.render(new import_obsidian7.Setting(this.containerEl).setName(def.name));
   }
   storage(modal, refresh) {
     const root = modal.contentEl;
     const p = this.plugin, old = p.settings;
     const c = { ...old, template: old.template || defaults[old.filePeriod], heading: old.heading || "## YYYY-MM-DD" };
-    const folder = new import_obsidian6.Setting(root).setName(tr("settings.folder.name")).setDesc(
+    const section = (name) => new import_obsidian7.Setting(root).setName(name).setHeading();
+    section(L("\u5B58\u50A8\u4F4D\u7F6E\u4E0E\u8BC6\u522B", "Location and detection", "\u5132\u5B58\u4F4D\u7F6E\u8207\u8FA8\u8B58"));
+    const folder = new import_obsidian7.Setting(root).setName(tr("settings.folder.name")).setDesc(
       L(
         "\u4ED3\u5E93\u5185\u76F8\u5BF9\u8DEF\u5F84\uFF0C\u7559\u7A7A\u4E3A\u6839\u76EE\u5F55\u3002\u8BC6\u522B\u53EA\u8BFB\uFF0C\u4E0D\u4F1A\u8FC1\u79FB\u6587\u4EF6\u3002",
         "Vault-relative path. Blank = root. Detection never moves files.",
@@ -1867,30 +2359,34 @@ var FleetingSettingTab = class extends import_obsidian6.PluginSettingTab {
     for (const f of this.app.vault.getAllLoadedFiles())
       if ("children" in f && f.path !== "/") list.createEl("option", { value: f.path });
     const counts = /* @__PURE__ */ new Map();
-    for (const f of this.app.vault.getMarkdownFiles()) {
+    const archiveFiles = this.app.vault.getMarkdownFiles().filter((f) => infer(f.name));
+    const previewVault = { configDir: this.app.vault.configDir, getMarkdownFiles: () => archiveFiles, getAbstractFileByPath: (path) => this.app.vault.getAbstractFileByPath(path) };
+    for (const f of archiveFiles) {
       if (!infer(f.name)) continue;
       const dir = f.path.slice(0, -f.name.length).replace(/\/$/, "");
       counts.set(dir, 1 + (counts.get(dir) || 0));
     }
-    let folderText, serial = 0;
+    let candidates, folderText, serial = 0;
     folder.addText((t) => {
       folderText = t;
       t.inputEl.setAttribute("list", list.id);
       t.setValue(c.storageFolder).onChange((v) => {
         serial++;
         results.empty();
+        candidates == null ? void 0 : candidates.setValue("");
         c.storageFolder = v.trim().replace(/\\/g, "/").replace(/\/+$/, "");
         preview();
       });
     });
     if (counts.size)
-      new import_obsidian6.Setting(root).setName(L("\u5019\u9009\u76EE\u5F55", "Candidate folders", "\u5019\u9078\u76EE\u9304")).setDesc(
+      new import_obsidian7.Setting(root).setName(L("\u5019\u9009\u76EE\u5F55", "Candidate folders", "\u5019\u9078\u76EE\u9304")).setDesc(
         L(
           "\u6309\u65E5\u671F\u6587\u4EF6\u540D\u7EDF\u8BA1\uFF0C\u9009\u62E9\u540E\u70B9\u8BC6\u522B\u6838\u5BF9\u6B63\u6587\u683C\u5F0F\u3002",
           "Based on filenames. Select a folder, then use Detect.",
           "\u6309\u65E5\u671F\u6A94\u540D\u7D71\u8A08\uFF0C\u9078\u53D6\u5F8C\u9EDE\u8FA8\u8B58\u3002"
         )
       ).addDropdown((d) => {
+        candidates = d;
         d.addOption("", "\u2014");
         for (const [path] of [...counts].sort((a, b) => b[1] - a[1]))
           d.addOption("/" + path, path || "/");
@@ -1904,6 +2400,7 @@ var FleetingSettingTab = class extends import_obsidian6.PluginSettingTab {
           }
         });
       });
+    const templates = new Map(Object.entries(old.templates || {}).filter(([, v]) => typeof v === "string"));
     const results = root.createDiv({ cls: "fn-results" });
     folder.addButton(
       (b) => b.setButtonText(L("\u8BC6\u522B", "Detect", "\u8FA8\u8B58")).onClick(async () => {
@@ -1927,10 +2424,11 @@ var FleetingSettingTab = class extends import_obsidian6.PluginSettingTab {
               )
             );
           for (const g of groups) {
-            new import_obsidian6.Setting(results).setName(g.template + ".md").setDesc(
-              `${g.files} ${L("\u4EFD\u6587\u4EF6", "files", "\u4EFD\u6A94\u6848")} \xB7 ${g.count} ${L("\u6761\u8BB0\u5F55", "entries", "\u7B46\u8A18\u9304")} \xB7 ${g.heading}`
+            new import_obsidian7.Setting(results).setName(g.template + ".md").setDesc(
+              `${g.files} ${L("\u4EFD\u6587\u4EF6", "files", "\u4EFD\u6A94\u6848")} \xB7 ${g.count} ${L("\u6761\u8BB0\u5F55", "entries", "\u7B46\u8A18\u9304")} \xB7 ${g.heading} \xB7 ${g.seconds ? "HH:mm:ss" : "HH:mm"} \xB7 ${g.latest}`
             ).addButton(
               (x) => x.setButtonText(L("\u586B\u5165", "Use", "\u586B\u5165")).onClick(() => {
+                templates.set(c.filePeriod, c.template);
                 for (const k of ["filePeriod", "template", "heading", "seconds", "layout"]) {
                   c[k] = g[k];
                   inputs[k].setValue(String(g[k]));
@@ -1940,32 +2438,35 @@ var FleetingSettingTab = class extends import_obsidian6.PluginSettingTab {
             );
           }
         } catch (e) {
-          new import_obsidian6.Notice(errorText(e));
+          new import_obsidian7.Notice(errorText(e));
         } finally {
           b.setDisabled(false);
         }
       })
     );
     const inputs = {};
-    const select = (k, title, options) => new import_obsidian6.Setting(root).setName(title).addDropdown((el) => {
+    const select = (k, title, options) => new import_obsidian7.Setting(root).setName(title).addDropdown((el) => {
       var _a;
       inputs[k] = el;
       el.addOptions(options).setValue(String((_a = c[k]) != null ? _a : false)).onChange((v) => {
+        var _a2;
+        if (k === "filePeriod") templates.set(c.filePeriod, c.template);
         c[k] = k === "seconds" ? v === "true" : v;
         if (k === "filePeriod") {
-          c.template = defaults[v];
+          c.template = (_a2 = templates.get(v)) != null ? _a2 : defaults[v];
           inputs.template.setValue(c.template);
         }
         preview();
       });
     });
+    section(L("\u5F52\u6863\u4E0E\u547D\u540D", "Archive and naming", "\u6B78\u6A94\u8207\u547D\u540D"));
     select("filePeriod", tr("settings.period.name"), {
       day: L("\u6309\u65E5", "Daily"),
-      week: tr("settings.period.week"),
-      month: tr("settings.period.month"),
-      year: tr("settings.period.year")
+      week: L("\u6309\u5468 \xB7 ISO", "Weekly \xB7 ISO", "\u6309\u9031 \xB7 ISO"),
+      month: L("\u6309\u6708", "Monthly"),
+      year: L("\u6309\u5E74", "Yearly")
     });
-    const text = (k, title, desc) => new import_obsidian6.Setting(root).setName(title).setDesc(desc).addText((t) => {
+    const text = (k, title, desc) => new import_obsidian7.Setting(root).setName(title).setDesc(desc).addText((t) => {
       inputs[k] = t;
       t.setValue(c[k]).onChange((v) => {
         c[k] = v.trim();
@@ -1981,32 +2482,46 @@ var FleetingSettingTab = class extends import_obsidian6.PluginSettingTab {
         "\u4E0D\u542B .md\uFF0C\u53EF\u7528 / \u5206\u5C64\u3002\u7BC4\u4F8B\uFF1A"
       ) + " YYYY-MM\u6708\u590D\u76D8 \xB7 YYYY/\u7B14\u8BB0-YYYY \xB7 GGGG-[W]WW"
     );
+    section(L("\u65B0\u8BB0\u5F55\u683C\u5F0F", "New entries", "\u65B0\u8A18\u9304\u683C\u5F0F"));
     text(
       "heading",
-      L("\u65E5\u671F\u6807\u9898", "Date heading", "\u65E5\u671F\u6A19\u984C"),
+      L("\u65B0\u589E\u65E5\u671F\u6807\u9898", "New date heading", "\u65B0\u589E\u65E5\u671F\u6A19\u984C"),
       "## YYYY-MM-DD \xB7 ### YYYY/MM/DD \xB7 ## YYYY\u5E74MM\u6708DD\u65E5"
     );
-    select("layout", L("\u6B63\u6587\u683C\u5F0F", "Entry style"), {
+    select("layout", L("\u65B0\u8BB0\u5F55\u6B63\u6587\u683C\u5F0F", "New entry style", "\u65B0\u8A18\u9304\u6B63\u6587\u683C\u5F0F"), {
       spaces: L("\u6362\u884C \xB7 \u56DB\u7A7A\u683C", "Four spaces", "\u63DB\u884C \xB7 \u56DB\u7A7A\u683C"),
       tab: L("\u6362\u884C \xB7 Tab", "Tab", "\u63DB\u884C \xB7 Tab"),
       inline: L("\u65F6\u95F4\u540C\u884C", "Inline", "\u6642\u9593\u540C\u884C")
     });
-    select("seconds", L("\u65F6\u95F4", "Time", "\u6642\u9593"), { false: "HH:mm", true: "HH:mm:ss" });
+    select("seconds", L("\u65B0\u8BB0\u5F55\u65F6\u95F4\u683C\u5F0F", "New entry time format", "\u65B0\u8A18\u9304\u6642\u9593\u683C\u5F0F"), { false: "HH:mm", true: "HH:mm:ss" });
+    section(L("\u4ECA\u65E5\u5199\u5165\u9884\u89C8 \xB7 \u65B0\u6587\u4EF6\u793A\u4F8B", "Today\u2019s destination \xB7 new file example", "\u4ECA\u65E5\u5BEB\u5165\u9810\u89BD \xB7 \u65B0\u6A94\u6848\u7BC4\u4F8B"));
+    let approved = "";
+    const warning = root.createDiv({ cls: "fn-warning" });
     const box = root.createEl("pre", { cls: "fn-preview" });
-    new import_obsidian6.Setting(root).setName(L("\u786E\u8BA4\u5199\u5165\u4F4D\u7F6E", "Confirm destination", "\u78BA\u8A8D\u5BEB\u5165\u4F4D\u7F6E")).setDesc(
+    new import_obsidian7.Setting(root).setName(L("\u786E\u8BA4\u5199\u5165\u4F4D\u7F6E", "Confirm destination", "\u78BA\u8A8D\u5BEB\u5165\u4F4D\u7F6E")).setDesc(
       L(
-        "\u4FDD\u5B58\u524D\u4E0D\u751F\u6548\u3002\u5207\u6362\u5468\u671F\u4FDD\u7559\u540C\u76EE\u5F55\u65E7\u8BB0\u5F55\uFF0C\u4E0D\u79FB\u52A8\u539F\u6587\u3002",
-        "Apply to save. Changing periods leaves old files in place.",
-        "\u5132\u5B58\u5F8C\u751F\u6548\u3002\u5207\u63DB\u9031\u671F\u4E0D\u79FB\u52D5\u539F\u6587\u3002"
+        "\u4FDD\u5B58\u540E\u751F\u6548\u3002\u5DF2\u6709\u65E5\u671F\u6CBF\u7528\u539F\u6807\u9898\u3002\u66F4\u6362\u76EE\u5F55\u540E\u4E0D\u518D\u8BFB\u53D6\u539F\u76EE\u5F55\uFF0C\u4E0D\u8FC1\u79FB\u6587\u4EF6\u3002",
+        "Applies on save. Existing headings stay intact. Switching folders does not move files or read the old folder.",
+        "\u5132\u5B58\u5F8C\u751F\u6548\u3002\u5DF2\u6709\u65E5\u671F\u6CBF\u7528\u539F\u6A19\u984C\u3002\u66F4\u63DB\u76EE\u9304\u5F8C\u4E0D\u518D\u8B80\u53D6\u539F\u76EE\u9304\uFF0C\u4E0D\u642C\u79FB\u6A94\u6848\u3002"
       )
     );
-    const action = new import_obsidian6.Setting(root);
-    function preview() {
+    const action = new import_obsidian7.Setting(root);
+    action.settingEl.addClass("fn-settings-actions");
+    function preview(confirm = false) {
       try {
         if (!c.template || !c.heading)
           throw Error(L("\u8BF7\u586B\u5B8C\u6574\u6A21\u677F", "Complete the templates", "\u8ACB\u586B\u5B8C\u6574\u7BC4\u672C"));
         const now = /* @__PURE__ */ new Date(), path = target(c, now, p.app.vault.configDir);
+        const other = alternative(confirm ? p.app.vault : previewVault, c, now);
+        const id = JSON.stringify([path, other]);
+        if (approved !== id) approved = "";
+        warning.setText(other ? L("\u53D1\u73B0\u5176\u4ED6\u547D\u540D\uFF1A", "Other naming found: ", "\u767C\u73FE\u5176\u4ED6\u547D\u540D\uFF1A") + other + L("\u3002\u5EFA\u8BAE\u8BC6\u522B\u540E\u586B\u5165\u3002", ". Use Detect to match it.", "\u3002\u5EFA\u8B70\u8FA8\u8B58\u5F8C\u586B\u5165\u3002") : "");
         box.setText(path + "\n\n" + append("", path, c, now, tr("settings.example.line1")));
+        if (confirm && other && approved !== id) {
+          approved = id;
+          new import_obsidian7.Notice(L("\u5C06\u53E6\u5EFA\u6587\u4EF6\uFF0C\u518D\u6309\u4FDD\u5B58\u786E\u8BA4\uFF1A", "Press Save again to create a separate file: ", "\u5C07\u53E6\u5EFA\u6A94\u6848\uFF0C\u518D\u6309\u5132\u5B58\u78BA\u8A8D\uFF1A") + path);
+          return false;
+        }
         return true;
       } catch (e) {
         box.setText(errorText(e));
@@ -2016,19 +2531,20 @@ var FleetingSettingTab = class extends import_obsidian6.PluginSettingTab {
     action.addButton((b) => b.setButtonText(L("\u53D6\u6D88", "Cancel", "\u53D6\u6D88")).onClick(() => modal.close()));
     action.addButton(
       (btn) => btn.setCta().setButtonText(L("\u4FDD\u5B58", "Save", "\u5132\u5B58")).onClick(async () => {
-        if (root.inert || !preview()) return;
+        if (root.inert || !preview(true)) return;
         root.inert = true;
         serial++;
         btn.setDisabled(true);
         try {
           const history = c.storageFolder === old.storageFolder ? [.../* @__PURE__ */ new Set([...old.history || [], old.template || defaults[old.filePeriod]])] : [];
-          await p.commit({ ...c, history, configured: true });
-          new import_obsidian6.Notice(L("\u5DF2\u4FDD\u5B58", "Saved", "\u5DF2\u5132\u5B58"));
+          templates.set(c.filePeriod, c.template);
+          await p.commit({ ...c, history, templates: Object.fromEntries(templates), confirmedPattern: pattern(c), configured: true });
+          new import_obsidian7.Notice(L("\u5DF2\u4FDD\u5B58", "Saved", "\u5DF2\u5132\u5B58"));
           root.inert = false;
           modal.close();
           refresh();
         } catch (e) {
-          new import_obsidian6.Notice(errorText(e));
+          new import_obsidian7.Notice(errorText(e));
         } finally {
           root.inert = false;
           btn.setDisabled(false);
@@ -2040,18 +2556,33 @@ var FleetingSettingTab = class extends import_obsidian6.PluginSettingTab {
 };
 
 // src/main.ts
-var FleetingNotesPlugin = class extends import_obsidian7.Plugin {
+var FleetingNotesPlugin = class extends import_obsidian8.Plugin {
   constructor() {
     super(...arguments);
     this.settings = DEFAULT_SETTINGS;
     this.saves = Promise.resolve();
     this.invalidStorage = false;
   }
+  async preference(key, value) {
+    if (this.noteManager.busy) throw Error(tr("notice.saveSettingsFailed"));
+    const job = this.saves.then(async () => {
+      await this.saveData({ ...this.settings, [key]: value });
+      this.settings[key] = value;
+      this.scheduleRefresh(0);
+    });
+    this.saves = job.catch(() => {
+    });
+    return job;
+  }
   async saveRange(displayRange) {
     if (this.noteManager.busy) throw Error(tr("notice.saveSettingsFailed"));
     const job = this.saves.then(async () => {
+      var _a, _b, _c;
       await this.saveData({ ...this.settings, displayRange });
       this.settings.displayRange = displayRange;
+      for (const leaf of ((_b = (_a = this.app.workspace) == null ? void 0 : _a.getLeavesOfType) == null ? void 0 : _b.call(_a, VIEW_TYPE_HOMEPAGE)) || []) {
+        if (leaf.view instanceof HomepageView) (_c = leaf.view.timeline) == null ? void 0 : _c.reset();
+      }
       this.scheduleRefresh(0);
     });
     this.saves = job.catch(() => {
@@ -2065,7 +2596,7 @@ var FleetingNotesPlugin = class extends import_obsidian7.Plugin {
     m.busy = true;
     try {
       await this.saves;
-      config = { ...config, displayRange: this.settings.displayRange };
+      config = { ...config, displayRange: this.settings.displayRange, compact: this.settings.compact, ascending: this.settings.ascending, quickRibbon: this.settings.quickRibbon };
       await this.saveData(config);
       Object.assign(this.settings, config);
       this.invalidStorage = false;
@@ -2080,13 +2611,16 @@ var FleetingNotesPlugin = class extends import_obsidian7.Plugin {
     await this.loadSettings();
     this.noteManager = new Journal(this.app, this.settings);
     this.noteManager.busy = this.invalidStorage;
-    if (this.invalidStorage) new import_obsidian7.Notice(tr("notice.saveSettingsFailed"));
+    if (this.invalidStorage) new import_obsidian8.Notice(tr("notice.saveSettingsFailed"));
     this.registerView(
       VIEW_TYPE_HOMEPAGE,
-      (leaf) => new HomepageView(leaf, this.noteManager, this.settings, () => this.saveSettings())
+      (leaf) => new HomepageView(leaf, this.noteManager, this.settings, (range) => this.saveRange(range), (k, v) => this.preference(k, v))
     );
+    const quick = () => new QuickCapture(this.app, this.noteManager).open();
+    this.addCommand({ id: "fleeting-notes-quick", name: L("\u5FEB\u901F\u8BB0\u5F55\u95EA\u5FF5", "Quick capture", "\u5FEB\u901F\u8A18\u9304\u9583\u5FF5"), callback: quick });
     this.addRibbonIcon("zap", tr("plugin.name"), () => {
-      void this.activateHomepage();
+      if (this.settings.quickRibbon) quick();
+      else void this.activateHomepage();
     });
     this.addCommand({
       id: "fleeting-notes-open-homepage",
@@ -2111,13 +2645,13 @@ var FleetingNotesPlugin = class extends import_obsidian7.Plugin {
     );
     this.registerEvent(
       this.app.vault.on("modify", (file) => {
-        if (file instanceof import_obsidian7.TFile && this.noteManager.consumeSelfWrite(file.path)) return;
+        if (file instanceof import_obsidian8.TFile && this.noteManager.consumeSelfWrite(file.path)) return;
         if (this.isRelevantArchiveFile(file)) this.scheduleRefresh(300);
       })
     );
     this.registerEvent(
       this.app.vault.on("create", (file) => {
-        if (file instanceof import_obsidian7.TFile && this.noteManager.consumeSelfWrite(file.path)) return;
+        if (file instanceof import_obsidian8.TFile && this.noteManager.consumeSelfWrite(file.path)) return;
         if (this.isRelevantArchiveFile(file, true)) this.scheduleRefresh(200);
       })
     );
@@ -2154,7 +2688,7 @@ var FleetingNotesPlugin = class extends import_obsidian7.Plugin {
     }, delay);
   }
   isRelevantArchiveFile(file, invalidateCache = false) {
-    if (!(file instanceof import_obsidian7.TFile)) return false;
+    if (!(file instanceof import_obsidian8.TFile)) return false;
     const folder = this.settings.storageFolder;
     if (folder && !file.path.startsWith(folder + "/")) return false;
     if (file.extension !== "md") return false;
@@ -2194,7 +2728,7 @@ var FleetingNotesPlugin = class extends import_obsidian7.Plugin {
       if (notify) {
         const parts = String(raw).replace(/\\/g, "/").split("/");
         const dir = String(this.app && this.app.vault && this.app.vault.configDir || "");
-        new import_obsidian7.Notice(parts.includes("..") ? tr("notice.folderDotDot") : tr("notice.folderReserved", { dir }));
+        new import_obsidian8.Notice(parts.includes("..") ? tr("notice.folderDotDot") : tr("notice.folderReserved", { dir }));
       }
       return "";
     }
@@ -2203,7 +2737,9 @@ var FleetingNotesPlugin = class extends import_obsidian7.Plugin {
   async loadSettings() {
     const data = await this.loadData() || {};
     this.settings = Object.assign({}, DEFAULT_SETTINGS, data);
-    if (!data.displayRange) this.settings.displayRange = "all";
+    if (typeof data.seconds !== "boolean") this.settings.seconds = false;
+    for (const k of ["ascending", "compact", "quickRibbon"]) this.settings[k] = data[k] === true;
+    if (!["inline", "spaces", "tab"].includes(data.layout)) this.settings.layout = "spaces";
     if (!data.layout) this.settings.layout = data.filePeriod ? "tab" : "spaces";
     if (!Array.isArray(this.settings.history)) this.settings.history = [];
     try {
@@ -2222,7 +2758,7 @@ var FleetingNotesPlugin = class extends import_obsidian7.Plugin {
     if (this.noteManager.busy) return;
     const next = { ...this.settings };
     this.saves = this.saves.then(() => this.saveData(next)).catch(() => {
-      new import_obsidian7.Notice(tr("notice.saveSettingsFailed"));
+      new import_obsidian8.Notice(tr("notice.saveSettingsFailed"));
     });
     return this.saves;
   }
@@ -2250,7 +2786,7 @@ var FleetingNotesPlugin = class extends import_obsidian7.Plugin {
       await this.app.workspace.revealLeaf(leaf);
     } catch (e) {
       console.error("FleetingNotes openCurrentFile failed:", e);
-      new import_obsidian7.Notice(tr("notice.openCurrentFailed", { msg: errorText(e) }));
+      new import_obsidian8.Notice(tr("notice.openCurrentFailed", { msg: errorText(e) }));
     }
   }
 };

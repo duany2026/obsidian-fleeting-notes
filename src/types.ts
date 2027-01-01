@@ -4,6 +4,11 @@ export interface Format { template?: string; heading?: string; layout?: string; 
 
 export interface FleetingNotesSettings extends Format {
 	storageFolder: string;
+    confirmedPattern?: string;
+    templates?: Record<string,string>;
+    compact?: boolean;
+    ascending?: boolean;
+    quickRibbon?: boolean;
 	filePeriod: FilePeriod;
 	displayRange: DisplayRange;
 	acceptedFallbackNames: string[];
@@ -22,6 +27,6 @@ export interface RecentEntry {
 export const DEFAULT_SETTINGS: FleetingNotesSettings = {
 	storageFolder: "",
 	filePeriod: "month",
-	displayRange: "month",
+	displayRange: "all",
 	acceptedFallbackNames: []
 };

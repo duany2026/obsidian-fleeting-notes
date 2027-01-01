@@ -1,10 +1,10 @@
 # Fleeting Notes Capture
 
-An Obsidian plugin for capturing fleeting ideas from a home panel and archiving them into monthly, weekly, or yearly Markdown files. Entries are grouped by date, recent notes show on the home view, and it works on mobile.
+An Obsidian plugin for capturing fleeting ideas from a home panel and archiving them into daily, weekly, monthly, or yearly Markdown files. Entries are grouped by date, recent notes show on the home view, and it works on mobile.
 
-- **Quick capture** — type in the home panel, then click Save or press `Ctrl+Enter` (desktop).
-- **Automatic archiving** — entries are written into one Markdown file per month, week, or year, grouped by date and ordered by time.
-- **Flexible period** — archive monthly (`2026-06.md`), weekly (`2026-W23.md`), or yearly (`2026.md`).
+- **Quick capture** — type in the home panel, then click Send or press `Ctrl+Enter` (desktop).
+- **Automatic archiving** — entries are written into one Markdown file per day, week, month, or year, grouped by date and ordered by time.
+- **Flexible period** — archive daily (`2026-06-01.md`), monthly (`2026-06.md`), weekly (`2026-W23.md`), or yearly (`2026.md`).
 - **Recent entries** — the home view lists this month / week / today, with count badges.
 - **Jump to source** — click the arrow on an entry to open the archive file at that exact line. Renamed archive files are still recognized.
 - **Robust parsing** — date headings with notes (e.g. `## 2026-06-01 meeting`) are still appended and parsed correctly.
@@ -28,16 +28,16 @@ Install manually using the three plugin files. Preserve `data.json` on upgrade. 
 
 1. 在插件设置选择候选目录或输入库内路径，点击「识别」。候选目录按文件名统计，不代表其中的笔记都是闪念。
 2. 核对文件数和记录数后点击「填入」。可修改周期、文件名、日期标题、时间精度和正文样式。模板不含 `.md`，如 `YYYY-MM月复盘`、`YYYY/随记-YYYY`、`GGGG-[W]WW`。
-3. 检查「数据与存储」弹窗中的路径和示例，点击「保存」。同一目录可混读多种历史周期。建议选择专用目录，并避免两个插件同时写同一文件。
-4. 主页选择「全部」浏览历史；搜索、日期和标签可组合筛选。点击回形针嵌入库内已有附件；日期留空则写入今天。撤销仅支持本次会话最近一次操作，文件已被其他程序更改时拒绝覆盖。撤销首次写入保留空文件。
+3. 检查「Journal 存储与格式」弹窗中的路径和示例，点击「保存」。同一目录可混读多种历史周期。建议选择专用目录，并避免两个插件同时写同一文件。
+4. 主页选择「全部」浏览历史；搜索、日期和标签可组合筛选。点击回形针选择库内附件或从设备导入；日期留空则写入今天。撤销仅支持本次会话最近一次操作，文件已被其他程序更改时拒绝覆盖。撤销首次写入保留空文件。
 
 兼容范围为日期标题下的时间列表，不包括仅靠文件名提供日期的普通日记、数据库或所有 Thino 私有格式。
 
 ## 功能特性
 
-- **快速记录** — 主页输入框写入内容，点击「记录」或按 `Ctrl+Enter`（桌面端）保存
+- **快速记录** — 主页输入框写入内容，点击「发送」或按 `Ctrl+Enter`（桌面端）保存
 - **自动归档** — 记录按周期写入一个归档文件，按日期分组、同日条目按时间正序追加（主页列表最新在前）
-- **灵活周期** — 支持按月（`2026-06.md`）、按周（`2026-W23.md`）、按年（`2026.md`）归档
+- **灵活周期** — 支持按日（`2026-06-01.md`）、按月（`2026-06.md`）、按周（`2026-W23.md`）、按年（`2026.md`）归档
 - **最近记录** — 主页展示本月 / 本周 / 今日记录，点击顶部计数胶囊即可切换范围
 - **定位原文** — 点击条目右侧箭头图标，直接跳转到归档文件中对应位置
 - **容错性强** — 归档文件重命名后仍可识别；日期标题带备注（如 `## 2026-06-01 会议`）也能正确追加与解析
@@ -49,7 +49,7 @@ Install manually using the three plugin files. Preserve `data.json` on upgrade. 
 ## 使用方法
 
 - 点击左侧功能区闪电图标，或运行命令 **打开闪念笔记主页**
-- 在输入框中写入内容，点击「记录」或按 `Ctrl+Enter` 保存
+- 在输入框中写入内容，点击「发送」或按 `Ctrl+Enter` 保存
 - 记录右侧箭头图标可定位到原文件对应行
 - 命令 **打开当前归档文件** 可直接打开正在写入的归档文件
 
@@ -113,6 +113,12 @@ GitHub 发行与社区审核独立，以下为手动安装步骤。
 ---
 
 ## 版本记录
+
+### 1.5.4（2027-01-02）
+
+- 主页采用卡片时间流，支持原地编辑、补记、草稿、筛选和回顾。
+- 可从设备导入照片、视频和附件；优化 Journal 目录、文件名识别与冲突提示。
+- 改善手机输入框首字裁切和日期、时间、标签下拉控件。升级请保留 data.json，首次写入前核对归档路径。
 
 ### 1.5.3（2027-01-01）
 

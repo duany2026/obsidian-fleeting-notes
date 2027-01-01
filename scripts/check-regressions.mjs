@@ -80,6 +80,7 @@ const obsidianStub = {
   moment: { locale: () => "zh-CN" },
   requireApiVersion: () => true,
   Plugin: class {},
+  Modal: class {},
   PluginSettingTab: class {},
   Setting: class {},
 };

@@ -1,7 +1,8 @@
 import { Notice, Plugin, TFile } from "obsidian";
 import type { WorkspaceLeaf } from "obsidian";
 import { DEFAULT_SETTINGS, FleetingNotesSettings } from "./types";
-import { Journal, target } from './journal';
+import { QuickCapture } from "./quick";
+import { Journal, target, L } from './journal';
 import { errorText, initLanguage, tr } from "./i18n";
 import { HomepageView, VIEW_TYPE_HOMEPAGE } from "./homepage-view";
 import { FleetingSettingTab } from "./settings";
@@ -11,11 +12,24 @@ export default class FleetingNotesPlugin extends Plugin {
 	noteManager!: Journal;
   private saves = Promise.resolve();
   private invalidStorage=false;
+  async preference(key: "compact" | "ascending" | "quickRibbon", value:boolean) {
+    if(this.noteManager.busy) throw Error(tr("notice.saveSettingsFailed"));
+    const job = this.saves.then(async()=>{
+      await this.saveData({...this.settings,[key]:value});
+      this.settings[key]=value;
+      this.scheduleRefresh(0);
+    });
+    this.saves=job.catch(()=>{});
+    return job;
+  }
   async saveRange(displayRange: FleetingNotesSettings["displayRange"]) {
     if (this.noteManager.busy) throw Error(tr("notice.saveSettingsFailed"));
     const job = this.saves.then(async () => {
       await this.saveData({...this.settings, displayRange});
       this.settings.displayRange = displayRange;
+      for (const leaf of this.app.workspace?.getLeavesOfType?.(VIEW_TYPE_HOMEPAGE) || []) {
+        if (leaf.view instanceof HomepageView) leaf.view.timeline?.reset();
+      }
       this.scheduleRefresh(0);
     });
     this.saves = job.catch(() => {});
@@ -26,7 +40,7 @@ export default class FleetingNotesPlugin extends Plugin {
     const m=this.noteManager;
     if(m.busy&&!this.invalidStorage)throw Error('Busy');
     m.busy=true;
-    try {await this.saves; config = {...config, displayRange:this.settings.displayRange}; await this.saveData(config); Object.assign(this.settings,config); this.invalidStorage=false;m.clear();this.scheduleRefresh(0)}finally{m.busy=this.invalidStorage}
+    try {await this.saves; config = {...config, displayRange:this.settings.displayRange,compact:this.settings.compact,ascending:this.settings.ascending,quickRibbon:this.settings.quickRibbon}; await this.saveData(config); Object.assign(this.settings,config); this.invalidStorage=false;m.clear();this.scheduleRefresh(0)}finally{m.busy=this.invalidStorage}
   }
 	private _refreshTimer: number | null;
 	private _saveTimer: number | null;
@@ -41,9 +55,11 @@ export default class FleetingNotesPlugin extends Plugin {
     if(this.invalidStorage)new Notice(tr('notice.saveSettingsFailed'));
     this.registerView(
       VIEW_TYPE_HOMEPAGE,
-      (leaf) => new HomepageView(leaf, this.noteManager, this.settings, () => this.saveSettings())
+      (leaf) => new HomepageView(leaf, this.noteManager, this.settings, range => this.saveRange(range), (k,v)=>this.preference(k,v))
     );
-    this.addRibbonIcon("zap", tr("plugin.name"), () => { void this.activateHomepage(); });
+    const quick = () => new QuickCapture(this.app,this.noteManager).open();
+    this.addCommand({id:"fleeting-notes-quick",name:L("快速记录闪念","Quick capture","快速記錄閃念"),callback:quick});
+    this.addRibbonIcon("zap", tr("plugin.name"), () => { if(this.settings.quickRibbon) quick(); else void this.activateHomepage(); });
     this.addCommand({
       id: "fleeting-notes-open-homepage",
       name: tr("cmd.openHomepage"),
@@ -158,7 +174,9 @@ export default class FleetingNotesPlugin extends Plugin {
   async loadSettings() {
     const data = (await this.loadData()) || {};
     this.settings = Object.assign({}, DEFAULT_SETTINGS, data);
-    if(!data.displayRange)this.settings.displayRange='all';
+    if(typeof data.seconds !== "boolean") this.settings.seconds=false;
+    for(const k of ["ascending","compact","quickRibbon"] as const) this.settings[k]=data[k]===true;
+    if(!["inline","spaces","tab"].includes(data.layout)) this.settings.layout="spaces";
     if(!data.layout)this.settings.layout=data.filePeriod?'tab':'spaces';
     if(!Array.isArray(this.settings.history))this.settings.history=[];
     try{target(this.settings,new Date(),this.app.vault.configDir)}catch{this.invalidStorage=true}
