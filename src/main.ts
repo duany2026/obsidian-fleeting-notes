@@ -11,12 +11,22 @@ export default class FleetingNotesPlugin extends Plugin {
 	noteManager!: Journal;
   private saves = Promise.resolve();
   private invalidStorage=false;
+  async saveRange(displayRange: FleetingNotesSettings["displayRange"]) {
+    if (this.noteManager.busy) throw Error(tr("notice.saveSettingsFailed"));
+    const job = this.saves.then(async () => {
+      await this.saveData({...this.settings, displayRange});
+      this.settings.displayRange = displayRange;
+      this.scheduleRefresh(0);
+    });
+    this.saves = job.catch(() => {});
+    return job;
+  }
   async commit(config:FleetingNotesSettings){
     target(config,new Date(),this.app.vault.configDir);
     const m=this.noteManager;
     if(m.busy&&!this.invalidStorage)throw Error('Busy');
     m.busy=true;
-    try {await this.saves; await this.saveData(config); Object.assign(this.settings,config); this.invalidStorage=false;m.clear();this.scheduleRefresh(0)}finally{m.busy=this.invalidStorage}
+    try {await this.saves; config = {...config, displayRange:this.settings.displayRange}; await this.saveData(config); Object.assign(this.settings,config); this.invalidStorage=false;m.clear();this.scheduleRefresh(0)}finally{m.busy=this.invalidStorage}
   }
 	private _refreshTimer: number | null;
 	private _saveTimer: number | null;

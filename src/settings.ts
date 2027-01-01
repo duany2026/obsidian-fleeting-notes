@@ -17,9 +17,24 @@ export class FleetingSettingTab extends PluginSettingTab {
         template: old.template || defaults[old.filePeriod],
         heading: old.heading || "## YYYY-MM-DD",
       };
-    const root = this.containerEl;
-    root.empty();
-    new Setting(root).setName("Journal · " + tr("settings.heading")).setHeading();
+    this.containerEl.empty();
+    const page = this.containerEl.createDiv("fn-preferences");
+    new Setting(page).setName(tr("settings.range.name")).addDropdown(d => {
+      d.addOptions({all:L("全部","All"), today:tr("settings.range.today"), week:tr("settings.range.week"), month:tr("settings.range.month")})
+        .setValue(old.displayRange).onChange(async v => {
+          d.setDisabled(true);
+          try { await p.saveRange(v as typeof old.displayRange); }
+          catch(e) { d.setValue(p.settings.displayRange); new Notice(errorText(e)); }
+          finally { d.setDisabled(false); }
+        });
+    });
+    const root = page.createEl("details");
+    const summary = root.createEl("summary", {text:L("数据与存储","Data and storage","資料與儲存") + " · Journal"});
+    const current = summary.createDiv("pref-path");
+    try {
+      current.setText(target(old,new Date(),p.app.vault.configDir));
+      root.open = !old.configured || (!!old.storageFolder && !p.app.vault.getFolderByPath(old.storageFolder));
+    } catch(e) { current.setText(errorText(e)); root.open = true; }
     const folder = new Setting(root)
       .setName(tr("settings.folder.name"))
       .setDesc(
@@ -88,7 +103,7 @@ export class FleetingSettingTab extends PluginSettingTab {
             this.app.vault.configDir,
           );
           const groups = await p.noteManager.detect({ ...c });
-          if (seq !== serial) return;
+          if (seq !== serial || !root.isConnected) return;
           if (!groups.length)
             results.setText(
               L(
@@ -172,12 +187,6 @@ export class FleetingSettingTab extends PluginSettingTab {
       inline: L("时间同行", "Inline", "時間同行"),
     });
     select("seconds", L("时间", "Time", "時間"), { false: "HH:mm", true: "HH:mm:ss" });
-    select("displayRange", tr("settings.range.name"), {
-      all: L("全部", "All"),
-      today: tr("settings.range.today"),
-      week: tr("settings.range.week"),
-      month: tr("settings.range.month"),
-    });
     const box = root.createEl("pre", { cls: "fn-preview" });
     const action = new Setting(root)
       .setName(L("确认写入位置", "Confirm destination", "確認寫入位置"))
@@ -201,12 +210,15 @@ export class FleetingSettingTab extends PluginSettingTab {
         return false;
       }
     }
+    action.addButton(b => b.setButtonText(L("放弃更改","Discard changes","放棄變更")).onClick(() => this.display()));
     action.addButton((btn) =>
       btn
         .setCta()
-        .setButtonText(L("保存设置", "Apply", "儲存設定"))
+        .setButtonText(L("确认应用", "Apply changes", "確認套用"))
         .onClick(async () => {
-          if (!preview()) return;
+          if (root.inert || !preview()) return;
+          root.inert = true;
+          serial++;
           btn.setDisabled(true);
           try {
             const history =
@@ -215,10 +227,11 @@ export class FleetingSettingTab extends PluginSettingTab {
                 : [];
             await p.commit({ ...c, history, configured: true });
             new Notice(L("已保存", "Saved", "已儲存"));
-            this.display();
+            if (root.isConnected) this.display();
           } catch (e) {
             new Notice(errorText(e));
           } finally {
+            root.inert = false;
             btn.setDisabled(false);
           }
         }),

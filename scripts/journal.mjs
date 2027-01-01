@@ -197,6 +197,7 @@ class Tab {
   constructor(app) {
     this.app = app;
     this.containerEl = {
+      isConnected: true,
       empty() {},
       createDiv() {
         return this;
@@ -249,7 +250,8 @@ plugin.saveData = async () => {
 await assert.rejects(plugin.commit(updated));
 assert.equal(plugin.settings.filePeriod, "month");
 plugin.saveData = async () => {};
-await plugin.commit(updated);
+await Promise.all([plugin.saveRange("week"), plugin.commit(updated)]);
+assert.equal(plugin.settings.displayRange, "week");
 assert.equal(plugin.settings.filePeriod, "year");
 assert.deepEqual(plugin.settings.acceptedFallbackNames, ["legacy"]);
 plugin.onunload();

@@ -1807,9 +1807,31 @@ var FleetingSettingTab = class extends import_obsidian6.PluginSettingTab {
       template: old.template || defaults[old.filePeriod],
       heading: old.heading || "## YYYY-MM-DD"
     };
-    const root = this.containerEl;
-    root.empty();
-    new import_obsidian6.Setting(root).setName("Journal \xB7 " + tr("settings.heading")).setHeading();
+    this.containerEl.empty();
+    const page = this.containerEl.createDiv("fn-preferences");
+    new import_obsidian6.Setting(page).setName(tr("settings.range.name")).addDropdown((d) => {
+      d.addOptions({ all: L("\u5168\u90E8", "All"), today: tr("settings.range.today"), week: tr("settings.range.week"), month: tr("settings.range.month") }).setValue(old.displayRange).onChange(async (v) => {
+        d.setDisabled(true);
+        try {
+          await p.saveRange(v);
+        } catch (e) {
+          d.setValue(p.settings.displayRange);
+          new import_obsidian6.Notice(errorText(e));
+        } finally {
+          d.setDisabled(false);
+        }
+      });
+    });
+    const root = page.createEl("details");
+    const summary = root.createEl("summary", { text: L("\u6570\u636E\u4E0E\u5B58\u50A8", "Data and storage", "\u8CC7\u6599\u8207\u5132\u5B58") + " \xB7 Journal" });
+    const current = summary.createDiv("pref-path");
+    try {
+      current.setText(target(old, /* @__PURE__ */ new Date(), p.app.vault.configDir));
+      root.open = !old.configured || !!old.storageFolder && !p.app.vault.getFolderByPath(old.storageFolder);
+    } catch (e) {
+      current.setText(errorText(e));
+      root.open = true;
+    }
     const folder = new import_obsidian6.Setting(root).setName(tr("settings.folder.name")).setDesc(
       L(
         "\u4ED3\u5E93\u5185\u76F8\u5BF9\u8DEF\u5F84\uFF0C\u7559\u7A7A\u4E3A\u6839\u76EE\u5F55\u3002\u8BC6\u522B\u53EA\u8BFB\uFF0C\u4E0D\u4F1A\u8FC1\u79FB\u6587\u4EF6\u3002",
@@ -1872,7 +1894,7 @@ var FleetingSettingTab = class extends import_obsidian6.PluginSettingTab {
             this.app.vault.configDir
           );
           const groups = await p.noteManager.detect({ ...c });
-          if (seq !== serial) return;
+          if (seq !== serial || !root.isConnected) return;
           if (!groups.length)
             results.setText(
               L(
@@ -1947,12 +1969,6 @@ var FleetingSettingTab = class extends import_obsidian6.PluginSettingTab {
       inline: L("\u65F6\u95F4\u540C\u884C", "Inline", "\u6642\u9593\u540C\u884C")
     });
     select("seconds", L("\u65F6\u95F4", "Time", "\u6642\u9593"), { false: "HH:mm", true: "HH:mm:ss" });
-    select("displayRange", tr("settings.range.name"), {
-      all: L("\u5168\u90E8", "All"),
-      today: tr("settings.range.today"),
-      week: tr("settings.range.week"),
-      month: tr("settings.range.month")
-    });
     const box = root.createEl("pre", { cls: "fn-preview" });
     const action = new import_obsidian6.Setting(root).setName(L("\u786E\u8BA4\u5199\u5165\u4F4D\u7F6E", "Confirm destination", "\u78BA\u8A8D\u5BEB\u5165\u4F4D\u7F6E")).setDesc(
       L(
@@ -1973,18 +1989,22 @@ var FleetingSettingTab = class extends import_obsidian6.PluginSettingTab {
         return false;
       }
     }
+    action.addButton((b) => b.setButtonText(L("\u653E\u5F03\u66F4\u6539", "Discard changes", "\u653E\u68C4\u8B8A\u66F4")).onClick(() => this.display()));
     action.addButton(
-      (btn) => btn.setCta().setButtonText(L("\u4FDD\u5B58\u8BBE\u7F6E", "Apply", "\u5132\u5B58\u8A2D\u5B9A")).onClick(async () => {
-        if (!preview()) return;
+      (btn) => btn.setCta().setButtonText(L("\u786E\u8BA4\u5E94\u7528", "Apply changes", "\u78BA\u8A8D\u5957\u7528")).onClick(async () => {
+        if (root.inert || !preview()) return;
+        root.inert = true;
+        serial++;
         btn.setDisabled(true);
         try {
           const history = c.storageFolder === old.storageFolder ? [.../* @__PURE__ */ new Set([...old.history || [], old.template || defaults[old.filePeriod]])] : [];
           await p.commit({ ...c, history, configured: true });
           new import_obsidian6.Notice(L("\u5DF2\u4FDD\u5B58", "Saved", "\u5DF2\u5132\u5B58"));
-          this.display();
+          if (root.isConnected) this.display();
         } catch (e) {
           new import_obsidian6.Notice(errorText(e));
         } finally {
+          root.inert = false;
           btn.setDisabled(false);
         }
       })
@@ -2001,6 +2021,17 @@ var FleetingNotesPlugin = class extends import_obsidian7.Plugin {
     this.saves = Promise.resolve();
     this.invalidStorage = false;
   }
+  async saveRange(displayRange) {
+    if (this.noteManager.busy) throw Error(tr("notice.saveSettingsFailed"));
+    const job = this.saves.then(async () => {
+      await this.saveData({ ...this.settings, displayRange });
+      this.settings.displayRange = displayRange;
+      this.scheduleRefresh(0);
+    });
+    this.saves = job.catch(() => {
+    });
+    return job;
+  }
   async commit(config) {
     target(config, /* @__PURE__ */ new Date(), this.app.vault.configDir);
     const m = this.noteManager;
@@ -2008,6 +2039,7 @@ var FleetingNotesPlugin = class extends import_obsidian7.Plugin {
     m.busy = true;
     try {
       await this.saves;
+      config = { ...config, displayRange: this.settings.displayRange };
       await this.saveData(config);
       Object.assign(this.settings, config);
       this.invalidStorage = false;
