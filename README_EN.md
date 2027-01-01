@@ -16,7 +16,7 @@ Choose **More actions** on a card to edit in place, show the entry in its source
 
 1. Back up your notes. Under **Journal storage and format**, choose Change. Select a candidate folder or enter a vault-relative path. Blank means the vault root. Detection is read-only.
 2. Choose Detect, check the file and entry counts, and select Use. Confirm the archive period, filename pattern without `.md`, date heading, time precision and indentation.
-3. Review the destination and example before saving. Defaults are `YYYY-MM-DD`, `GGGG-[W]WW` (ISO week year), `YYYY-MM` and `YYYY`. For `2027-01 Journal.md`, keep the suffix in the template. If creation is paused, compare the proposed paths before confirming.
+3. Review the destination path before saving. Defaults are `YYYY-MM-DD`, `GGGG-[W]WW` (ISO week year), `YYYY-MM` and `YYYY`. For `2027-01 Journal.md`, keep the suffix in the template. If creation is paused, compare the proposed paths before confirming.
 
 ```markdown
 ## 2027-01-02

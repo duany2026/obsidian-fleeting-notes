@@ -215,10 +215,10 @@ export class FleetingSettingTab extends PluginSettingTab {
       "template",
       L("文件名模板", "File template", "檔名範本"),
       L(
-        "不含 .md，可用 / 分层。示例：",
-        "Omit .md; use / for subfolders. Examples: ",
-        "不含 .md，可用 / 分層。範例：",
-      ) + " YYYY-MM月复盘 · YYYY/笔记-YYYY · GGGG-[W]WW",
+        "不含 .md，可用 / 分层。",
+        "Omit .md; use / for subfolders.",
+        "不含 .md，可用 / 分層。",
+      ),
     );
     section(L("新记录格式","New entries","新記錄格式"));
     text(
@@ -232,7 +232,7 @@ export class FleetingSettingTab extends PluginSettingTab {
       inline: L("时间同行", "Inline", "時間同行"),
     });
     select("seconds", L("新记录时间格式", "New entry time format", "新記錄時間格式"), { false: "HH:mm", true: "HH:mm:ss" });
-    section(L("今日写入预览 · 新文件示例","Today’s destination · new file example","今日寫入預覽 · 新檔案範例"));
+    section(L("今日写入预览","Today’s destination","今日寫入預覽"));
     let approved="";
     const warning=root.createDiv({cls:"fn-warning"});
     const box = root.createEl("pre", { cls: "fn-preview" });
@@ -257,7 +257,9 @@ export class FleetingSettingTab extends PluginSettingTab {
         const id=JSON.stringify([path,other]);
         if(approved!==id) approved="";
         warning.setText(other?L("发现其他命名：","Other naming found: ","發現其他命名：")+other+L("。建议识别后填入。",". Use Detect to match it.","。建議辨識後填入。") : "");
-        box.setText(path + "\n\n" + append("", path, c, now, tr("settings.example.line1")));
+        // Validate the entry format in memory without displaying sample content.
+        append("", path, c, now, "test");
+        box.setText(path);
         if(confirm && other && approved!==id){
           approved=id;
           new Notice(L("将另建文件，再按保存确认：","Press Save again to create a separate file: ","將另建檔案，再按儲存確認：")+path);

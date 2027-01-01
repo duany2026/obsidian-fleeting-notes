@@ -2477,10 +2477,10 @@ var FleetingSettingTab = class extends import_obsidian7.PluginSettingTab {
       "template",
       L("\u6587\u4EF6\u540D\u6A21\u677F", "File template", "\u6A94\u540D\u7BC4\u672C"),
       L(
-        "\u4E0D\u542B .md\uFF0C\u53EF\u7528 / \u5206\u5C42\u3002\u793A\u4F8B\uFF1A",
-        "Omit .md; use / for subfolders. Examples: ",
-        "\u4E0D\u542B .md\uFF0C\u53EF\u7528 / \u5206\u5C64\u3002\u7BC4\u4F8B\uFF1A"
-      ) + " YYYY-MM\u6708\u590D\u76D8 \xB7 YYYY/\u7B14\u8BB0-YYYY \xB7 GGGG-[W]WW"
+        "\u4E0D\u542B .md\uFF0C\u53EF\u7528 / \u5206\u5C42\u3002",
+        "Omit .md; use / for subfolders.",
+        "\u4E0D\u542B .md\uFF0C\u53EF\u7528 / \u5206\u5C64\u3002"
+      )
     );
     section(L("\u65B0\u8BB0\u5F55\u683C\u5F0F", "New entries", "\u65B0\u8A18\u9304\u683C\u5F0F"));
     text(
@@ -2494,7 +2494,7 @@ var FleetingSettingTab = class extends import_obsidian7.PluginSettingTab {
       inline: L("\u65F6\u95F4\u540C\u884C", "Inline", "\u6642\u9593\u540C\u884C")
     });
     select("seconds", L("\u65B0\u8BB0\u5F55\u65F6\u95F4\u683C\u5F0F", "New entry time format", "\u65B0\u8A18\u9304\u6642\u9593\u683C\u5F0F"), { false: "HH:mm", true: "HH:mm:ss" });
-    section(L("\u4ECA\u65E5\u5199\u5165\u9884\u89C8 \xB7 \u65B0\u6587\u4EF6\u793A\u4F8B", "Today\u2019s destination \xB7 new file example", "\u4ECA\u65E5\u5BEB\u5165\u9810\u89BD \xB7 \u65B0\u6A94\u6848\u7BC4\u4F8B"));
+    section(L("\u4ECA\u65E5\u5199\u5165\u9884\u89C8", "Today\u2019s destination", "\u4ECA\u65E5\u5BEB\u5165\u9810\u89BD"));
     let approved = "";
     const warning = root.createDiv({ cls: "fn-warning" });
     const box = root.createEl("pre", { cls: "fn-preview" });
@@ -2516,7 +2516,8 @@ var FleetingSettingTab = class extends import_obsidian7.PluginSettingTab {
         const id = JSON.stringify([path, other]);
         if (approved !== id) approved = "";
         warning.setText(other ? L("\u53D1\u73B0\u5176\u4ED6\u547D\u540D\uFF1A", "Other naming found: ", "\u767C\u73FE\u5176\u4ED6\u547D\u540D\uFF1A") + other + L("\u3002\u5EFA\u8BAE\u8BC6\u522B\u540E\u586B\u5165\u3002", ". Use Detect to match it.", "\u3002\u5EFA\u8B70\u8FA8\u8B58\u5F8C\u586B\u5165\u3002") : "");
-        box.setText(path + "\n\n" + append("", path, c, now, tr("settings.example.line1")));
+        append("", path, c, now, "test");
+        box.setText(path);
         if (confirm && other && approved !== id) {
           approved = id;
           new import_obsidian7.Notice(L("\u5C06\u53E6\u5EFA\u6587\u4EF6\uFF0C\u518D\u6309\u4FDD\u5B58\u786E\u8BA4\uFF1A", "Press Save again to create a separate file: ", "\u5C07\u53E6\u5EFA\u6A94\u6848\uFF0C\u518D\u6309\u5132\u5B58\u78BA\u8A8D\uFF1A") + path);
