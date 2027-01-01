@@ -96,8 +96,8 @@ export class FleetingSettingTab extends PluginSettingTab {
         )
         .addDropdown((d) => {
           d.addOption("", "—");
-          for (const [path, n] of [...counts].sort((a, b) => b[1] - a[1]))
-            d.addOption("/" + path, `${path || "/"} (${n})`);
+          for (const [path] of [...counts].sort((a, b) => b[1] - a[1]))
+            d.addOption("/" + path, path || "/");
           d.onChange((v) => {
             if (v) {
               serial++;
