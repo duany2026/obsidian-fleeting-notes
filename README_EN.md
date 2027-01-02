@@ -8,7 +8,7 @@ Requires Obsidian 1.7.2 or later on desktop or mobile. The interface follows Obs
 
 ## Get started
 
-Run **Open fleeting notes** and check the destination before the first entry. Type an idea and choose Send or press `Ctrl+Enter` on desktop. Use **Quick capture** for a separate input, or set a date and time for a past entry. The paperclip imports a photo, video or file, or selects an existing attachment. If an import was saved but not inserted, select it from the vault rather than importing again.
+Before your first entry, open **Journal storage and format → Change** in plugin settings. Check the folder and filename under **Today’s file**, save, then run **Open fleeting notes**. Type an idea and choose Send or press `Ctrl+Enter` on desktop. Use **Quick capture** for a separate input, or set a date and time for a past entry. The paperclip imports a photo, video or file, or selects an existing attachment. If an import was saved but not inserted, select it from the vault rather than importing again.
 
 Choose **More actions** on a card to edit in place, show the entry in its source file or delete it. Use **Open current archive file** to inspect the current destination. Search by text, date or tag, or revisit entries with Random and On this day.
 
@@ -34,9 +34,15 @@ Set the ribbon to Home or Quick capture, choose cards or a compact list, and sor
 
 ## Annual archive
 
-In monthly mode, open **Annual archive → Manage** to merge a completed year of monthly notes in the same folder. Review the sources and destination before confirming. Originals and a snapshot are kept under `Journal-backup/`. Links to old paths may break. There are no automatic merges or reminders.
+**Keep monthly mode enabled** to write monthly notes and merge completed years manually. There are no automatic merges or reminders.
 
-New archives contain no hidden markers. For backdated entries, keep the annual note in the configured folder with the four-digit year as the only number in its name and matching dated entries inside. If several files match, choose the destination for that entry.
+1. Finish syncing, pause edits on other devices and back up the vault.
+2. In plugin settings, open **Annual archive → Manage** and select a completed year. Only files matching the saved monthly pattern in the same folder qualify. Patterns with subfolders are not supported.
+3. Expand the source list. Check the months, destination and backup location before starting and confirming. `YYYY-MM月复盘` produces `YYYY年复盘.md`; other supported patterns produce `YYYY.md`.
+
+The originals and a full snapshot (`snapshot.json`) are kept in `Journal-backup/<year>/<batch>/`. Links to old paths may break. If interrupted, check the original folder, annual note and backup before retrying.
+
+**Renaming and backdating:** New archives contain no hidden markers. Backdating does not require the backup folder. Use a dedicated subfolder if possible; matching is stricter at the vault root. Keep the note in the same folder with the four-digit year as the only number in its name (e.g. `Review-2026.md`). Avoid month, backup or copy labels. Keep date headings for that year and timestamped lists. If several destinations match, choose one for this entry or cancel to keep the draft.
 
 ## Installation
 
