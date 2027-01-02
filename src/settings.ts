@@ -70,74 +70,40 @@ export class FleetingSettingTab extends PluginSettingTab {
     const root = modal.contentEl;
     const p = this.plugin, old = p.settings;
     const c = { ...old, template:old.template || defaults[old.filePeriod], heading:old.heading || "## YYYY-MM-DD" };
-    let group: HTMLElement;
-    function section(name: string) {
-      group = root.createEl("section", {cls:"fn-journal-group"});
-      group.createEl("h3", {text:name});
-    }
-    section(L("存储位置","Storage location","儲存位置"));
-    const folder = new Setting(group)
+    const folder = new Setting(root)
       .setName(tr("settings.folder.name"))
       .setDesc(
         L(
-          "库内相对路径，留空为根目录。",
-          "Vault-relative path. Blank for root.",
-          "庫內相對路徑，留空為根目錄。",
+          "留空为根目录。更改目录不会移动旧文件。",
+          "Blank for root. Existing files stay in place.",
+          "留空為根目錄。變更目錄不會移動舊檔案。",
         ),
       );
     const list = root.createEl("datalist");
     list.id = "fn-folders-" + Date.now();
-    for (const f of this.app.vault.getAllLoadedFiles())
-      if ("children" in f && f.path !== "/") list.createEl("option", { value: f.path });
-    const counts = new Map<string, number>();
+    const folders = new Set<string>();
     const archiveFiles=this.app.vault.getMarkdownFiles().filter(f=>infer(f.name));
     const previewVault={configDir:this.app.vault.configDir,getMarkdownFiles:()=>archiveFiles,getAbstractFileByPath:(path:string)=>this.app.vault.getAbstractFileByPath(path)};
     for (const f of archiveFiles) {
-      if (!infer(f.name)) continue;
       const dir = f.path.slice(0, -f.name.length).replace(/\/$/, "");
-      counts.set(dir, 1 + (counts.get(dir) || 0));
+      if (dir) folders.add(dir);
     }
-    let candidates, folderText,
-      serial = 0;
+    for (const f of this.app.vault.getAllLoadedFiles())
+      if ("children" in f && f.path !== "/") folders.add(f.path);
+    for (const path of folders) list.createEl("option", { value: path });
+    let serial = 0;
     folder.addText((t) => {
-      folderText = t;
+      t.inputEl.setAttribute("aria-label", tr("settings.folder.name"));
       t.inputEl.setAttribute("list", list.id);
       t.setValue(c.storageFolder).onChange((v) => {
         serial++;
         results.empty();
-        candidates?.setValue("");
         c.storageFolder = v.trim().replace(/\\/g, "/").replace(/\/+$/, "");
         preview();
       });
     });
-    if (counts.size)
-      new Setting(group)
-        .setName(L("候选目录", "Candidate folders", "候選目錄"))
-        .setDesc(
-          L(
-            "选好目录后，点「识别」核对格式。",
-            "Select a folder, then choose Detect.",
-            "選好目錄後，點「辨識」核對格式。",
-          ),
-        )
-        .addDropdown((d) => {
-          candidates = d;
-          d.addOption("", L("选择已有目录", "Select existing folder", "選擇已有目錄"));
-          for (const [path, count] of [...counts].sort((a, b) => b[1] - a[1]))
-            d.addOption("/" + path, `${path || "/"} · ${count} ${L("份文件","files","份檔案")}`);
-          if (counts.has(c.storageFolder)) d.setValue("/" + c.storageFolder);
-          d.onChange((v) => {
-            if (v) {
-              serial++;
-              results.empty();
-              c.storageFolder = v.slice(1);
-              folderText.setValue(c.storageFolder);
-              preview();
-            }
-          });
-        });
     const templates = new Map<string,string>(Object.entries(old.templates || {}).filter(([,v])=>typeof v==="string"));
-    const results = group.createDiv({ cls: "fn-results", attr:{role:"status"} });
+    const results = root.createDiv({ cls: "fn-results", attr:{role:"status"} });
     folder.addButton((b) =>
       b.setButtonText(L("识别", "Detect", "辨識")).onClick(async () => {
         const seq = ++serial;
@@ -159,33 +125,43 @@ export class FleetingSettingTab extends PluginSettingTab {
                 "沒有符合的記錄，可手動設定。",
               ),
             );
+          const apply = (g: typeof groups[number]) => {
+            if (seq !== serial || root.inert || !root.isConnected) return;
+            templates.set(c.filePeriod, c.template);
+            for (const k of ["filePeriod", "template", "heading", "seconds", "layout"]) {
+              c[k] = g[k];
+              inputs[k].setValue(String(g[k]));
+            }
+            results.setText(L("已填入草稿，保存后生效。", "Draft filled. Save to apply.", "已填入草稿，儲存後生效。"));
+            preview();
+          };
+          if (groups.length === 1) return apply(groups[0]);
           for (const g of groups) {
             new Setting(results)
               .setName(g.template + ".md")
               .setDesc(
-                `${g.files} ${L("份文件", "files", "份檔案")} · ${g.count} ${L("条记录", "entries", "筆記錄")} · ${g.heading} · ${g.seconds ? "HH:mm:ss":"HH:mm"} · ${g.latest}`,
+                `${g.heading} · ${g.seconds ? "HH:mm:ss":"HH:mm"} · ${g.latest}`,
               )
               .addButton((x) =>
-                x.setButtonText(L("填入", "Use", "填入")).onClick(() => {
-                  templates.set(c.filePeriod, c.template);
-                  for (const k of ["filePeriod", "template", "heading", "seconds", "layout"]) {
-                    c[k] = g[k];
-                    inputs[k].setValue(String(g[k]));
-                  }
-                  preview();
-                }),
+                x.setButtonText(L("填入", "Use", "填入")).onClick(() => apply(g)),
               );
           }
         } catch (e) {
-          new Notice(errorText(e));
+          if (seq === serial && root.isConnected) new Notice(errorText(e));
         } finally {
           b.setDisabled(false);
         }
       }),
     );
     const inputs: any = {};
+    const edited = () => {
+      serial++;
+      results.empty();
+      preview();
+    };
+    let parent: HTMLElement = root;
     const select = (k: string, title: string, options: Record<string, string>) =>
-      new Setting(group).setClass("fn-short").setName(title).addDropdown((el) => {
+      new Setting(parent).setClass("fn-short").setName(title).addDropdown((el) => {
         el.selectEl.setAttribute("aria-label",title);
         inputs[k] = el;
         el.addOptions(options)
@@ -197,10 +173,9 @@ export class FleetingSettingTab extends PluginSettingTab {
               c.template = templates.get(v) ?? defaults[v];
               inputs.template.setValue(c.template);
             }
-            preview();
+            edited();
           });
       });
-    section(L("归档与命名","Archive and naming","歸檔與命名"));
     select("filePeriod", L("归档周期", "Period", "歸檔週期"), {
       day: L("按日", "Daily"),
       week: L("按周 · ISO", "Weekly · ISO", "按週 · ISO"),
@@ -208,14 +183,15 @@ export class FleetingSettingTab extends PluginSettingTab {
       year: L("按年", "Yearly"),
     });
     const text = (k: string, title: string, desc: string) =>
-      new Setting(group)
+      new Setting(parent)
         .setName(title)
         .setDesc(desc)
         .addText((t) => {
+          t.inputEl.setAttribute("aria-label", title);
           inputs[k] = t;
           t.setValue(c[k]).onChange((v) => {
             c[k] = v.trim();
-            preview();
+            edited();
           });
         });
     text(
@@ -227,7 +203,9 @@ export class FleetingSettingTab extends PluginSettingTab {
         "不含 .md，可用 / 分層。",
       ),
     );
-    section(L("新记录格式","New entries","新記錄格式"));
+    const advanced = root.createEl("details", {cls:"fn-advanced"});
+    advanced.createEl("summary", {text:L("高级设置", "Advanced settings", "進階設定")});
+    parent = advanced;
     text(
       "heading",
       L("新增日期标题", "New date heading", "新增日期標題"),
@@ -239,11 +217,9 @@ export class FleetingSettingTab extends PluginSettingTab {
       inline: L("时间同行", "Inline", "時間同行"),
     });
     select("seconds", L("时间格式", "Time format", "時間格式"), { false: "HH:mm", true: "HH:mm:ss" });
-    section(L("今日写入预览","Today’s destination","今日寫入預覽"));
     let approved="";
-    const box = group.createEl("pre", { cls: "fn-preview", attr:{"aria-live":"polite"} });
-    const warning=group.createDiv({cls:"fn-warning",attr:{role:"status"}});
-    group.createDiv({cls:"fn-path-note",text:L("保存后只读取所选目录，不会移动旧文件。","Only the selected folder will be read. Existing files stay in place.","儲存後只讀取所選目錄，不會移動舊檔案。")});
+    const box = root.createEl("div", { cls: "pref-path", attr:{"aria-live":"polite"} });
+    const warning=root.createDiv({cls:"fn-warning",attr:{role:"status"}});
     const action = new Setting(root);
     let saveButton: import("obsidian").ButtonComponent;
     action.settingEl.addClass("fn-settings-actions");
@@ -252,6 +228,7 @@ export class FleetingSettingTab extends PluginSettingTab {
       saveButton.setButtonText(L("保存","Save","儲存"));
       try {
         if (!c.template) throw Error(L("请填写文件名模板", "Enter a file template", "請填寫檔名範本"));
+        if (!c.heading) advanced.open = true;
         if (!c.heading) throw Error(L("请填写日期标题", "Enter a date heading", "請填寫日期標題"));
         const now = new Date(),
           path = target(c, now, p.app.vault.configDir);
@@ -261,7 +238,7 @@ export class FleetingSettingTab extends PluginSettingTab {
         warning.setText(other?L("发现其他命名：","Other naming found: ","發現其他命名：")+other+L("。建议识别后填入。",". Use Detect to match it.","。建議辨識後填入。") : "");
         // Validate the entry format in memory without displaying sample content.
         append("", path, c, now, "test");
-        box.setText(path);
+        box.setText(L("今日写入：", "Today’s file: ", "今日寫入：") + path);
         box.removeClass("is-invalid");
         saveButton.setDisabled(false);
         if(confirm && other && approved!==id){

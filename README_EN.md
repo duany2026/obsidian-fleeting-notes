@@ -14,8 +14,8 @@ Choose **More actions** on a card to edit in place, show the entry in its source
 
 ## Connect an existing Journal
 
-1. Back up your notes. Under **Journal storage and format**, choose Change. Select a candidate folder or enter a vault-relative path. Blank means the vault root. Detection is read-only.
-2. Choose Detect, check the file and entry counts, and select Use. Confirm the archive period, filename pattern without `.md`, date heading, time precision and indentation.
+1. Back up your notes. Under **Journal storage and format**, choose Change. Select or type a vault-relative path. Blank means the vault root. Detection is read-only.
+2. Choose Detect. A single match fills the draft; for multiple matches, choose Use. Check the archive period and filename pattern without `.md`. Open Advanced settings for the date heading, layout and time format. Changes take effect only after saving.
 3. Review the destination path before saving. Defaults are `YYYY-MM-DD`, `GGGG-[W]WW` (ISO week year), `YYYY-MM` and `YYYY`. For `2027-01 Journal.md`, keep the suffix in the template. If creation is paused, compare the proposed paths before confirming.
 
 ```markdown

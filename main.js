@@ -2346,68 +2346,38 @@ var FleetingSettingTab = class extends import_obsidian7.PluginSettingTab {
     const root = modal.contentEl;
     const p = this.plugin, old = p.settings;
     const c = { ...old, template: old.template || defaults[old.filePeriod], heading: old.heading || "## YYYY-MM-DD" };
-    let group;
-    function section(name) {
-      group = root.createEl("section", { cls: "fn-journal-group" });
-      group.createEl("h3", { text: name });
-    }
-    section(L("\u5B58\u50A8\u4F4D\u7F6E", "Storage location", "\u5132\u5B58\u4F4D\u7F6E"));
-    const folder = new import_obsidian7.Setting(group).setName(tr("settings.folder.name")).setDesc(
+    const folder = new import_obsidian7.Setting(root).setName(tr("settings.folder.name")).setDesc(
       L(
-        "\u5E93\u5185\u76F8\u5BF9\u8DEF\u5F84\uFF0C\u7559\u7A7A\u4E3A\u6839\u76EE\u5F55\u3002",
-        "Vault-relative path. Blank for root.",
-        "\u5EAB\u5167\u76F8\u5C0D\u8DEF\u5F91\uFF0C\u7559\u7A7A\u70BA\u6839\u76EE\u9304\u3002"
+        "\u7559\u7A7A\u4E3A\u6839\u76EE\u5F55\u3002\u66F4\u6539\u76EE\u5F55\u4E0D\u4F1A\u79FB\u52A8\u65E7\u6587\u4EF6\u3002",
+        "Blank for root. Existing files stay in place.",
+        "\u7559\u7A7A\u70BA\u6839\u76EE\u9304\u3002\u8B8A\u66F4\u76EE\u9304\u4E0D\u6703\u79FB\u52D5\u820A\u6A94\u6848\u3002"
       )
     );
     const list = root.createEl("datalist");
     list.id = "fn-folders-" + Date.now();
-    for (const f of this.app.vault.getAllLoadedFiles())
-      if ("children" in f && f.path !== "/") list.createEl("option", { value: f.path });
-    const counts = /* @__PURE__ */ new Map();
+    const folders = /* @__PURE__ */ new Set();
     const archiveFiles = this.app.vault.getMarkdownFiles().filter((f) => infer(f.name));
     const previewVault = { configDir: this.app.vault.configDir, getMarkdownFiles: () => archiveFiles, getAbstractFileByPath: (path) => this.app.vault.getAbstractFileByPath(path) };
     for (const f of archiveFiles) {
-      if (!infer(f.name)) continue;
       const dir = f.path.slice(0, -f.name.length).replace(/\/$/, "");
-      counts.set(dir, 1 + (counts.get(dir) || 0));
+      if (dir) folders.add(dir);
     }
-    let candidates, folderText, serial = 0;
+    for (const f of this.app.vault.getAllLoadedFiles())
+      if ("children" in f && f.path !== "/") folders.add(f.path);
+    for (const path of folders) list.createEl("option", { value: path });
+    let serial = 0;
     folder.addText((t) => {
-      folderText = t;
+      t.inputEl.setAttribute("aria-label", tr("settings.folder.name"));
       t.inputEl.setAttribute("list", list.id);
       t.setValue(c.storageFolder).onChange((v) => {
         serial++;
         results.empty();
-        candidates == null ? void 0 : candidates.setValue("");
         c.storageFolder = v.trim().replace(/\\/g, "/").replace(/\/+$/, "");
         preview();
       });
     });
-    if (counts.size)
-      new import_obsidian7.Setting(group).setName(L("\u5019\u9009\u76EE\u5F55", "Candidate folders", "\u5019\u9078\u76EE\u9304")).setDesc(
-        L(
-          "\u9009\u597D\u76EE\u5F55\u540E\uFF0C\u70B9\u300C\u8BC6\u522B\u300D\u6838\u5BF9\u683C\u5F0F\u3002",
-          "Select a folder, then choose Detect.",
-          "\u9078\u597D\u76EE\u9304\u5F8C\uFF0C\u9EDE\u300C\u8FA8\u8B58\u300D\u6838\u5C0D\u683C\u5F0F\u3002"
-        )
-      ).addDropdown((d) => {
-        candidates = d;
-        d.addOption("", L("\u9009\u62E9\u5DF2\u6709\u76EE\u5F55", "Select existing folder", "\u9078\u64C7\u5DF2\u6709\u76EE\u9304"));
-        for (const [path, count] of [...counts].sort((a, b) => b[1] - a[1]))
-          d.addOption("/" + path, `${path || "/"} \xB7 ${count} ${L("\u4EFD\u6587\u4EF6", "files", "\u4EFD\u6A94\u6848")}`);
-        if (counts.has(c.storageFolder)) d.setValue("/" + c.storageFolder);
-        d.onChange((v) => {
-          if (v) {
-            serial++;
-            results.empty();
-            c.storageFolder = v.slice(1);
-            folderText.setValue(c.storageFolder);
-            preview();
-          }
-        });
-      });
     const templates = new Map(Object.entries(old.templates || {}).filter(([, v]) => typeof v === "string"));
-    const results = group.createDiv({ cls: "fn-results", attr: { role: "status" } });
+    const results = root.createDiv({ cls: "fn-results", attr: { role: "status" } });
     folder.addButton(
       (b) => b.setButtonText(L("\u8BC6\u522B", "Detect", "\u8FA8\u8B58")).onClick(async () => {
         const seq = ++serial;
@@ -2429,29 +2399,39 @@ var FleetingSettingTab = class extends import_obsidian7.PluginSettingTab {
                 "\u6C92\u6709\u7B26\u5408\u7684\u8A18\u9304\uFF0C\u53EF\u624B\u52D5\u8A2D\u5B9A\u3002"
               )
             );
+          const apply = (g) => {
+            if (seq !== serial || root.inert || !root.isConnected) return;
+            templates.set(c.filePeriod, c.template);
+            for (const k of ["filePeriod", "template", "heading", "seconds", "layout"]) {
+              c[k] = g[k];
+              inputs[k].setValue(String(g[k]));
+            }
+            results.setText(L("\u5DF2\u586B\u5165\u8349\u7A3F\uFF0C\u4FDD\u5B58\u540E\u751F\u6548\u3002", "Draft filled. Save to apply.", "\u5DF2\u586B\u5165\u8349\u7A3F\uFF0C\u5132\u5B58\u5F8C\u751F\u6548\u3002"));
+            preview();
+          };
+          if (groups.length === 1) return apply(groups[0]);
           for (const g of groups) {
             new import_obsidian7.Setting(results).setName(g.template + ".md").setDesc(
-              `${g.files} ${L("\u4EFD\u6587\u4EF6", "files", "\u4EFD\u6A94\u6848")} \xB7 ${g.count} ${L("\u6761\u8BB0\u5F55", "entries", "\u7B46\u8A18\u9304")} \xB7 ${g.heading} \xB7 ${g.seconds ? "HH:mm:ss" : "HH:mm"} \xB7 ${g.latest}`
+              `${g.heading} \xB7 ${g.seconds ? "HH:mm:ss" : "HH:mm"} \xB7 ${g.latest}`
             ).addButton(
-              (x) => x.setButtonText(L("\u586B\u5165", "Use", "\u586B\u5165")).onClick(() => {
-                templates.set(c.filePeriod, c.template);
-                for (const k of ["filePeriod", "template", "heading", "seconds", "layout"]) {
-                  c[k] = g[k];
-                  inputs[k].setValue(String(g[k]));
-                }
-                preview();
-              })
+              (x) => x.setButtonText(L("\u586B\u5165", "Use", "\u586B\u5165")).onClick(() => apply(g))
             );
           }
         } catch (e) {
-          new import_obsidian7.Notice(errorText(e));
+          if (seq === serial && root.isConnected) new import_obsidian7.Notice(errorText(e));
         } finally {
           b.setDisabled(false);
         }
       })
     );
     const inputs = {};
-    const select = (k, title, options) => new import_obsidian7.Setting(group).setClass("fn-short").setName(title).addDropdown((el) => {
+    const edited = () => {
+      serial++;
+      results.empty();
+      preview();
+    };
+    let parent = root;
+    const select = (k, title, options) => new import_obsidian7.Setting(parent).setClass("fn-short").setName(title).addDropdown((el) => {
       var _a;
       el.selectEl.setAttribute("aria-label", title);
       inputs[k] = el;
@@ -2463,21 +2443,21 @@ var FleetingSettingTab = class extends import_obsidian7.PluginSettingTab {
           c.template = (_a2 = templates.get(v)) != null ? _a2 : defaults[v];
           inputs.template.setValue(c.template);
         }
-        preview();
+        edited();
       });
     });
-    section(L("\u5F52\u6863\u4E0E\u547D\u540D", "Archive and naming", "\u6B78\u6A94\u8207\u547D\u540D"));
     select("filePeriod", L("\u5F52\u6863\u5468\u671F", "Period", "\u6B78\u6A94\u9031\u671F"), {
       day: L("\u6309\u65E5", "Daily"),
       week: L("\u6309\u5468 \xB7 ISO", "Weekly \xB7 ISO", "\u6309\u9031 \xB7 ISO"),
       month: L("\u6309\u6708", "Monthly"),
       year: L("\u6309\u5E74", "Yearly")
     });
-    const text = (k, title, desc) => new import_obsidian7.Setting(group).setName(title).setDesc(desc).addText((t) => {
+    const text = (k, title, desc) => new import_obsidian7.Setting(parent).setName(title).setDesc(desc).addText((t) => {
+      t.inputEl.setAttribute("aria-label", title);
       inputs[k] = t;
       t.setValue(c[k]).onChange((v) => {
         c[k] = v.trim();
-        preview();
+        edited();
       });
     });
     text(
@@ -2489,7 +2469,9 @@ var FleetingSettingTab = class extends import_obsidian7.PluginSettingTab {
         "\u4E0D\u542B .md\uFF0C\u53EF\u7528 / \u5206\u5C64\u3002"
       )
     );
-    section(L("\u65B0\u8BB0\u5F55\u683C\u5F0F", "New entries", "\u65B0\u8A18\u9304\u683C\u5F0F"));
+    const advanced = root.createEl("details", { cls: "fn-advanced" });
+    advanced.createEl("summary", { text: L("\u9AD8\u7EA7\u8BBE\u7F6E", "Advanced settings", "\u9032\u968E\u8A2D\u5B9A") });
+    parent = advanced;
     text(
       "heading",
       L("\u65B0\u589E\u65E5\u671F\u6807\u9898", "New date heading", "\u65B0\u589E\u65E5\u671F\u6A19\u984C"),
@@ -2501,11 +2483,9 @@ var FleetingSettingTab = class extends import_obsidian7.PluginSettingTab {
       inline: L("\u65F6\u95F4\u540C\u884C", "Inline", "\u6642\u9593\u540C\u884C")
     });
     select("seconds", L("\u65F6\u95F4\u683C\u5F0F", "Time format", "\u6642\u9593\u683C\u5F0F"), { false: "HH:mm", true: "HH:mm:ss" });
-    section(L("\u4ECA\u65E5\u5199\u5165\u9884\u89C8", "Today\u2019s destination", "\u4ECA\u65E5\u5BEB\u5165\u9810\u89BD"));
     let approved = "";
-    const box = group.createEl("pre", { cls: "fn-preview", attr: { "aria-live": "polite" } });
-    const warning = group.createDiv({ cls: "fn-warning", attr: { role: "status" } });
-    group.createDiv({ cls: "fn-path-note", text: L("\u4FDD\u5B58\u540E\u53EA\u8BFB\u53D6\u6240\u9009\u76EE\u5F55\uFF0C\u4E0D\u4F1A\u79FB\u52A8\u65E7\u6587\u4EF6\u3002", "Only the selected folder will be read. Existing files stay in place.", "\u5132\u5B58\u5F8C\u53EA\u8B80\u53D6\u6240\u9078\u76EE\u9304\uFF0C\u4E0D\u6703\u79FB\u52D5\u820A\u6A94\u6848\u3002") });
+    const box = root.createEl("div", { cls: "pref-path", attr: { "aria-live": "polite" } });
+    const warning = root.createDiv({ cls: "fn-warning", attr: { role: "status" } });
     const action = new import_obsidian7.Setting(root);
     let saveButton;
     action.settingEl.addClass("fn-settings-actions");
@@ -2514,6 +2494,7 @@ var FleetingSettingTab = class extends import_obsidian7.PluginSettingTab {
       saveButton.setButtonText(L("\u4FDD\u5B58", "Save", "\u5132\u5B58"));
       try {
         if (!c.template) throw Error(L("\u8BF7\u586B\u5199\u6587\u4EF6\u540D\u6A21\u677F", "Enter a file template", "\u8ACB\u586B\u5BEB\u6A94\u540D\u7BC4\u672C"));
+        if (!c.heading) advanced.open = true;
         if (!c.heading) throw Error(L("\u8BF7\u586B\u5199\u65E5\u671F\u6807\u9898", "Enter a date heading", "\u8ACB\u586B\u5BEB\u65E5\u671F\u6A19\u984C"));
         const now = /* @__PURE__ */ new Date(), path = target(c, now, p.app.vault.configDir);
         const other = alternative(confirm ? p.app.vault : previewVault, c, now);
@@ -2521,7 +2502,7 @@ var FleetingSettingTab = class extends import_obsidian7.PluginSettingTab {
         if (approved !== id) approved = "";
         warning.setText(other ? L("\u53D1\u73B0\u5176\u4ED6\u547D\u540D\uFF1A", "Other naming found: ", "\u767C\u73FE\u5176\u4ED6\u547D\u540D\uFF1A") + other + L("\u3002\u5EFA\u8BAE\u8BC6\u522B\u540E\u586B\u5165\u3002", ". Use Detect to match it.", "\u3002\u5EFA\u8B70\u8FA8\u8B58\u5F8C\u586B\u5165\u3002") : "");
         append("", path, c, now, "test");
-        box.setText(path);
+        box.setText(L("\u4ECA\u65E5\u5199\u5165\uFF1A", "Today\u2019s file: ", "\u4ECA\u65E5\u5BEB\u5165\uFF1A") + path);
         box.removeClass("is-invalid");
         saveButton.setDisabled(false);
         if (confirm && other && approved !== id) {
