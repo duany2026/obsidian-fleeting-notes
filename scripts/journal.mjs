@@ -161,7 +161,9 @@ class Setting {
     fn(this);
     return this;
   }
+  setClass() { return this; }
   addDropdown(fn) {
+    this.selectEl = { setAttribute() {} };
     fn(this);
     return this;
   }
@@ -222,7 +224,7 @@ new Function("module", "require", built)(mock, () => ({
   ItemView: class {},
   PluginSettingTab: Tab,
   Modal: class extends Tab {
-    constructor(app) { super(app); this.titleEl = this.contentEl = this.containerEl; this.contentEl.addClass = () => {}; }
+    constructor(app) { super(app); this.modalEl = this.titleEl = this.contentEl = this.containerEl; this.contentEl.addClass = this.contentEl.removeClass = () => {}; }
     open() { this.onOpen(); }
     close() { this.contentEl.isConnected = false; }
   },

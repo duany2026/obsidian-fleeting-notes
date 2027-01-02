@@ -50,7 +50,8 @@ export class FleetingSettingTab extends PluginSettingTab {
             close() { if (!this.contentEl.inert) super.close(); }
             onClose() { this.contentEl.empty(); }
           })(this.app);
-          modal.titleEl.setText(L("配置 Journal","Configure Journal","設定 Journal"));
+          modal.titleEl.setText(L("Journal 存储与格式","Journal storage and format","Journal 儲存與格式"));
+          modal.modalEl.addClass("fn-journal-modal");
           modal.contentEl.addClass("fn-config");
           modal.onOpen = () => this.storage(modal, refresh);
           modal.open();
@@ -69,15 +70,19 @@ export class FleetingSettingTab extends PluginSettingTab {
     const root = modal.contentEl;
     const p = this.plugin, old = p.settings;
     const c = { ...old, template:old.template || defaults[old.filePeriod], heading:old.heading || "## YYYY-MM-DD" };
-    const section=(name:string)=>new Setting(root).setName(name).setHeading();
-    section(L("存储位置与识别","Location and detection","儲存位置與辨識"));
-    const folder = new Setting(root)
+    let group: HTMLElement;
+    function section(name: string) {
+      group = root.createEl("section", {cls:"fn-journal-group"});
+      group.createEl("h3", {text:name});
+    }
+    section(L("存储位置","Storage location","儲存位置"));
+    const folder = new Setting(group)
       .setName(tr("settings.folder.name"))
       .setDesc(
         L(
-          "仓库内相对路径，留空为根目录。识别只读，不会迁移文件。",
-          "Vault-relative path. Blank = root. Detection never moves files.",
-          "庫內相對路徑，留空為根目錄。辨識不移動檔案。",
+          "库内相对路径，留空为根目录。",
+          "Vault-relative path. Blank for root.",
+          "庫內相對路徑，留空為根目錄。",
         ),
       );
     const list = root.createEl("datalist");
@@ -106,20 +111,21 @@ export class FleetingSettingTab extends PluginSettingTab {
       });
     });
     if (counts.size)
-      new Setting(root)
+      new Setting(group)
         .setName(L("候选目录", "Candidate folders", "候選目錄"))
         .setDesc(
           L(
-            "按日期文件名统计，选择后点识别核对正文格式。",
-            "Based on filenames. Select a folder, then use Detect.",
-            "按日期檔名統計，選取後點辨識。",
+            "选好目录后，点「识别」核对格式。",
+            "Select a folder, then choose Detect.",
+            "選好目錄後，點「辨識」核對格式。",
           ),
         )
         .addDropdown((d) => {
           candidates = d;
-          d.addOption("", "—");
-          for (const [path] of [...counts].sort((a, b) => b[1] - a[1]))
-            d.addOption("/" + path, path || "/");
+          d.addOption("", L("选择已有目录", "Select existing folder", "選擇已有目錄"));
+          for (const [path, count] of [...counts].sort((a, b) => b[1] - a[1]))
+            d.addOption("/" + path, `${path || "/"} · ${count} ${L("份文件","files","份檔案")}`);
+          if (counts.has(c.storageFolder)) d.setValue("/" + c.storageFolder);
           d.onChange((v) => {
             if (v) {
               serial++;
@@ -131,7 +137,7 @@ export class FleetingSettingTab extends PluginSettingTab {
           });
         });
     const templates = new Map<string,string>(Object.entries(old.templates || {}).filter(([,v])=>typeof v==="string"));
-    const results = root.createDiv({ cls: "fn-results" });
+    const results = group.createDiv({ cls: "fn-results", attr:{role:"status"} });
     folder.addButton((b) =>
       b.setButtonText(L("识别", "Detect", "辨識")).onClick(async () => {
         const seq = ++serial;
@@ -179,7 +185,8 @@ export class FleetingSettingTab extends PluginSettingTab {
     );
     const inputs: any = {};
     const select = (k: string, title: string, options: Record<string, string>) =>
-      new Setting(root).setName(title).addDropdown((el) => {
+      new Setting(group).setClass("fn-short").setName(title).addDropdown((el) => {
+        el.selectEl.setAttribute("aria-label",title);
         inputs[k] = el;
         el.addOptions(options)
           .setValue(String(c[k] ?? false))
@@ -194,14 +201,14 @@ export class FleetingSettingTab extends PluginSettingTab {
           });
       });
     section(L("归档与命名","Archive and naming","歸檔與命名"));
-    select("filePeriod", tr("settings.period.name"), {
+    select("filePeriod", L("归档周期", "Period", "歸檔週期"), {
       day: L("按日", "Daily"),
       week: L("按周 · ISO", "Weekly · ISO", "按週 · ISO"),
       month: L("按月", "Monthly"),
       year: L("按年", "Yearly"),
     });
     const text = (k: string, title: string, desc: string) =>
-      new Setting(root)
+      new Setting(group)
         .setName(title)
         .setDesc(desc)
         .addText((t) => {
@@ -224,33 +231,28 @@ export class FleetingSettingTab extends PluginSettingTab {
     text(
       "heading",
       L("新增日期标题", "New date heading", "新增日期標題"),
-      "## YYYY-MM-DD · ### YYYY/MM/DD · ## YYYY年MM月DD日",
+      L("仅用于新增日期，已有标题不变。", "Only used for new dates. Existing headings stay intact.", "僅用於新增日期，已有標題不變。"),
     );
-    select("layout", L("新记录正文格式", "New entry style", "新記錄正文格式"), {
+    select("layout", L("正文排版", "Layout", "正文排版"), {
       spaces: L("换行 · 四空格", "Four spaces", "換行 · 四空格"),
       tab: L("换行 · Tab", "Tab", "換行 · Tab"),
       inline: L("时间同行", "Inline", "時間同行"),
     });
-    select("seconds", L("新记录时间格式", "New entry time format", "新記錄時間格式"), { false: "HH:mm", true: "HH:mm:ss" });
+    select("seconds", L("时间格式", "Time format", "時間格式"), { false: "HH:mm", true: "HH:mm:ss" });
     section(L("今日写入预览","Today’s destination","今日寫入預覽"));
     let approved="";
-    const warning=root.createDiv({cls:"fn-warning"});
-    const box = root.createEl("pre", { cls: "fn-preview" });
-    new Setting(root)
-      .setName(L("确认写入位置", "Confirm destination", "確認寫入位置"))
-      .setDesc(
-        L(
-          "保存后生效。已有日期沿用原标题。更换目录后不再读取原目录，不迁移文件。",
-          "Applies on save. Existing headings stay intact. Switching folders does not move files or read the old folder.",
-          "儲存後生效。已有日期沿用原標題。更換目錄後不再讀取原目錄，不搬移檔案。",
-        ),
-      );
+    const box = group.createEl("pre", { cls: "fn-preview", attr:{"aria-live":"polite"} });
+    const warning=group.createDiv({cls:"fn-warning",attr:{role:"status"}});
+    group.createDiv({cls:"fn-path-note",text:L("保存后只读取所选目录，不会移动旧文件。","Only the selected folder will be read. Existing files stay in place.","儲存後只讀取所選目錄，不會移動舊檔案。")});
     const action = new Setting(root);
+    let saveButton: import("obsidian").ButtonComponent;
     action.settingEl.addClass("fn-settings-actions");
     function preview(confirm=false) {
+      if (!confirm) approved="";
+      saveButton.setButtonText(L("保存","Save","儲存"));
       try {
-        if (!c.template || !c.heading)
-          throw Error(L("请填完整模板", "Complete the templates", "請填完整範本"));
+        if (!c.template) throw Error(L("请填写文件名模板", "Enter a file template", "請填寫檔名範本"));
+        if (!c.heading) throw Error(L("请填写日期标题", "Enter a date heading", "請填寫日期標題"));
         const now = new Date(),
           path = target(c, now, p.app.vault.configDir);
         const other=alternative(confirm?p.app.vault:previewVault,c,now);
@@ -260,20 +262,28 @@ export class FleetingSettingTab extends PluginSettingTab {
         // Validate the entry format in memory without displaying sample content.
         append("", path, c, now, "test");
         box.setText(path);
+        box.removeClass("is-invalid");
+        saveButton.setDisabled(false);
         if(confirm && other && approved!==id){
           approved=id;
-          new Notice(L("将另建文件，再按保存确认：","Press Save again to create a separate file: ","將另建檔案，再按儲存確認：")+path);
+          saveButton.setButtonText(L("确认另建","Confirm new file","確認另建"));
+          warning.scrollIntoView({block:"nearest"});
+          new Notice(L("如需另建文件，请点「确认另建」：","Choose Confirm new file to use: ","如需另建檔案，請點「確認另建」：")+path);
           return false;
         }
         return true;
       } catch (e) {
+        approved="";
+        warning.empty();
+        box.addClass("is-invalid");
         box.setText(errorText(e));
+        saveButton.setDisabled(true);
         return false;
       }
     }
     action.addButton(b => b.setButtonText(L("取消","Cancel","取消")).onClick(() => modal.close()));
     action.addButton((btn) =>
-      btn
+      (saveButton = btn)
         .setCta()
         .setButtonText(L("保存", "Save", "儲存"))
         .onClick(async () => {
