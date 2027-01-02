@@ -32,6 +32,12 @@ Compatibility covers timestamped lists under date headings, not filename-only da
 
 Set the ribbon to Home or Quick capture, choose cards or a compact list, and sort newest or oldest first. Home ranges include all, month, week and today. Filters temporarily search all entries. If a source note changes, copy any unsaved edits and review the note after sync. Undo covers the latest change in this session and can leave an empty new file.
 
+## Annual archive
+
+In monthly mode, open **Annual archive → Manage** to merge a completed year of monthly notes in the same folder. Review the sources and destination before confirming. Originals and a snapshot are kept under `Journal-backup/`. Links to old paths may break. There are no automatic merges or reminders.
+
+New archives contain no hidden markers. For backdated entries, keep the annual note in the configured folder with the four-digit year as the only number in its name and matching dated entries inside. If several files match, choose the destination for that entry.
+
 ## Installation
 
 **Community plugins (recommended):** In Obsidian, go to Settings → Community plugins → Browse. Search for **Fleeting Notes Capture**, then install and enable it. To check for updates, return to Community plugins.

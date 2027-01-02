@@ -5,6 +5,7 @@ import { errorText, I18nKey, tr } from "./i18n";
 
 import {Timeline} from './timeline';
 import {Journal,L} from './journal';
+import {chooseArchive} from './annual-dialog';
 export const VIEW_TYPE_HOMEPAGE = "fleeting-notes-homepage";
 export class HomepageView extends ItemView {
 	private noteManager: NoteManager;
@@ -379,7 +380,7 @@ export class HomepageView extends ItemView {
       try {
         const date=tl.capture();
         tl.validateSource(date);
-        await this.noteManager.appendEntry(text,date);
+        await this.noteManager.appendEntry(text,date,paths=>chooseArchive(this.app,paths));
         textArea.value="";
         tl.saved(date);
         this._autoResize?.();

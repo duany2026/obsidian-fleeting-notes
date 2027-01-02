@@ -1,5 +1,6 @@
 import { App, Modal, Notice, PluginSettingTab, Setting } from "obsidian";
 import type Plugin from "./main";
+import { ArchiveDialog } from "./annual-dialog";
 import { L, defaults, target, append, infer, alternative, pattern } from "./journal";
 import { tr, errorText } from "./i18n";
 export class FleetingSettingTab extends PluginSettingTab {
@@ -34,6 +35,9 @@ export class FleetingSettingTab extends PluginSettingTab {
             });
         });
       }},
+      preference("quickRibbon",L("快捷栏入口","Ribbon action","快捷欄入口"),L("打开主页","Home","開啟主頁"),L("快速记录","Quick capture","快速記錄")),
+      preference("compact",L("主页布局","Home layout","主頁佈局"),L("卡片","Cards"),L("紧凑列表","Compact list","緊湊列表")),
+      preference("ascending",L("时间顺序","Time order","時間順序"),L("最新在前","Newest first"),L("最早在前","Oldest first")),
       { name: L("Journal 存储与格式","Journal storage and format","Journal 儲存與格式"), render: (row: Setting) => {
         row.settingEl.addClass("fn-destination");
         const refresh = () => {
@@ -57,9 +61,9 @@ export class FleetingSettingTab extends PluginSettingTab {
           modal.open();
         }));
       }},
-      preference("quickRibbon",L("快捷栏入口","Ribbon action","快捷欄入口"),L("打开主页","Home","開啟主頁"),L("快速记录","Quick capture","快速記錄")),
-      preference("compact",L("主页布局","Home layout","主頁佈局"),L("卡片","Cards"),L("紧凑列表","Compact list","緊湊列表")),
-      preference("ascending",L("时间顺序","Time order","時間順序"),L("最新在前","Newest first"),L("最早在前","Oldest first")),
+      { name: L("年度归档","Annual archive","年度歸檔"), render: (row: Setting) => {
+        row.addButton(b => b.setButtonText(L("管理","Manage","管理")).onClick(() => new ArchiveDialog(p).open()));
+      }},
     ];
   }
   display() {
@@ -82,14 +86,15 @@ export class FleetingSettingTab extends PluginSettingTab {
     const list = root.createEl("datalist");
     list.id = "fn-folders-" + Date.now();
     const folders = new Set<string>();
-    const archiveFiles=this.app.vault.getMarkdownFiles().filter(f=>infer(f.name));
+    const inArchiveBackup=(path:string)=>path.split("/").includes("Journal-backup");
+    const archiveFiles=this.app.vault.getMarkdownFiles().filter(f=>!inArchiveBackup(f.path)&&infer(f.name));
     const previewVault={configDir:this.app.vault.configDir,getMarkdownFiles:()=>archiveFiles,getAbstractFileByPath:(path:string)=>this.app.vault.getAbstractFileByPath(path)};
     for (const f of archiveFiles) {
       const dir = f.path.slice(0, -f.name.length).replace(/\/$/, "");
       if (dir) folders.add(dir);
     }
     for (const f of this.app.vault.getAllLoadedFiles())
-      if ("children" in f && f.path !== "/") folders.add(f.path);
+      if ("children" in f && f.path !== "/" && !inArchiveBackup(f.path)) folders.add(f.path);
     for (const path of folders) list.createEl("option", { value: path });
     let serial = 0;
     folder.addText((t) => {

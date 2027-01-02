@@ -401,9 +401,157 @@ export class Journal extends NoteManager {
     this.clear(path);
     this.last = remember ? { file, path, before, after, key } : undefined;
   }
+  // Annual archives are deliberately limited to flat monthly templates.
+  private yearInfo(year: number) {
+    const c = this.cfg, v = this.host.vault;
+    const template = c.template || defaults.month;
+    if (!Number.isInteger(year) || year < 1900 || year >= new Date().getFullYear() ||
+        c.filePeriod !== "month" || template.includes("/")) invalid();
+    const yearly = template === "YYYY-MM月复盘" ? "YYYY年复盘" : "YYYY";
+    const path = target({...c,filePeriod:"year",template:yearly},new Date(year,0,1),v.configDir);
+    const folder = (c.storageFolder ? c.storageFolder + "/" : "") + "Journal-backup/" + year;
+    return {path,folder};
+  }
+  // Only consider year-only names in the configured folder, never nested backups.
+  private annualCandidates(year:number) {
+    const c=this.cfg;
+    if (!c.configured || c.filePeriod!=="month" || c.template?.includes("/") ||
+        year<1900 || year>=new Date().getFullYear()) return [];
+    const prefix=c.storageFolder?c.storageFolder+"/":"";
+    return this.host.vault.getMarkdownFiles().filter(f=>{
+      if (f.path!==prefix+f.name || backup(f.path) || infer(f.name)?.filePeriod!=="year") return false;
+      // At vault root only use names the normal reader would also display.
+      if (!prefix && !matches(f.name,defaults.year) && !c.history?.some(t=>matches(f.name,t))) return false;
+      const nums=f.name.match(/\d+/g);
+      return nums?.length===1 && nums[0]===String(year);
+    }).sort((a,b)=>a.path.localeCompare(b.path));
+  }
+  private async validatedAnnual(year:number, files:TFile[]) {
+    const valid:{path:string;file:TFile;text:string}[]=[];
+    for(const file of files){
+      const path=file.path, text=await this.host.vault.read(file);
+      if(file.path!==path || this.host.vault.getAbstractFileByPath(path)!==file) fail();
+      const doc=parse(text,path);
+      if (!doc.rows.length || doc.broken || doc.rows.some(r=>r.unsafe || !r.date.startsWith(year+"-"))) continue;
+      if ([...doc.heads].some(([date,ids])=>!date.startsWith(year+"-")||ids.length!==1)) continue;
+      const stamps=new Set(doc.rows.map(r=>r.line));
+      if(doc.lines.some((line,i)=>!doc.mask[i] && (
+        (/^\s*[-*+]\s+\d{1,2}:\d\d/.test(line)&&!stamps.has(i)) ||
+        (/^ {0,3}#{1,6}\s+\d{4}[-./年]\d/.test(line)&&!header.test(line))))) continue;
+      valid.push({file,path,text});
+    }
+    return valid;
+  }
+  archiveYears() {
+    const c=this.cfg, years=new Set<number>();
+    if (!c.configured || c.filePeriod!=="month" || c.template?.includes("/")) return [];
+    const prefix=c.storageFolder ? c.storageFolder + "/" : "";
+    for (const f of this.host.vault.getMarkdownFiles()) {
+      if (f.path!==prefix+f.name || !matches(f.name,c.template || defaults.month)) continue;
+      for (const part of f.name.match(/(?:19|20)\d\d/g) || []) {
+        const year=Number(part);
+        if (year>=new Date().getFullYear()) continue;
+        if (Array.from({length:12},(_,i)=>target(c,new Date(year,i,1),this.host.vault.configDir)).includes(f.path)) years.add(year);
+      }
+    }
+    return [...years].sort((a,b)=>b-a);
+  }
+  async previewYear(year:number) {
+    const key=this.key();this.guard(key);
+    const v=this.host.vault, c=this.cfg, info=this.yearInfo(year);
+    if (!c.configured || v.getAbstractFileByPath(info.path)) throw Error(L("年度文件已存在或目录未确认，不会覆盖。","Year file exists or folder is unconfirmed. Nothing overwritten.","年度檔案已存在或目錄未確認，不會覆蓋。"));
+    if ((await this.validatedAnnual(year,this.annualCandidates(year))).length)
+      throw Error(L("发现同年归档，请先核对，未合并。","An archive for that year already exists. Review before merging.","發現同年歸檔，請先核對，未合併。"));
+    const sources:{file:TFile;path:string;text:string}[]=[];
+    const rows:Row[]=[];
+    for(let i=0;i<12;i++) {
+      const date=new Date(year,i,1), path=target(c,date,v.configDir), file=v.getAbstractFileByPath(path);
+      if (!file) continue;
+      if (!(file instanceof TFile) || file.path!==path) fail();
+      const text=await v.read(file), doc=parse(text,path), month=day(date).slice(0,7);
+      this.guard(key);
+      if (doc.broken || !doc.rows.length || /^\uFEFF?---\s*$/m.test(text.split(/\r?\n/,1)[0]) ||
+          doc.rows.some(r=>r.unsafe || !r.date.startsWith(month)) ||
+          [...doc.heads].some(([date,ids])=>!date.startsWith(month)||ids.length!==1) ||
+          doc.lines.some((line,n)=>/^\s*[-*+]\s+\d{1,2}:\d\d/.test(line)&&!doc.rows.some(r=>r.line===n)))
+        throw Error(L("记录日期或格式需检查：","Review dates or format: ","記錄日期或格式需檢查：")+path);
+      sources.push({file,path,text});rows.push(...doc.rows);
+    }
+    if (!sources.length) fail();
+    const text=sources.map(s=>s.text.replace(/^\uFEFF/,"")).join("\n\n");
+    const doc=parse(text,info.path);
+    if (doc.broken || doc.rows.length!==rows.length || doc.rows.some((r,i)=>r.unsafe || r.date!==rows[i].date || r.time!==rows[i].time || r.content!==rows[i].content)) fail();
+    return {...info,year,key,sources,text,count:rows.length};
+  }
+  archiveYear(plan:Awaited<ReturnType<Journal["previewYear"]>>) {
+    return this.enqueueWrite(async()=>{
+      this.guard(plan.key);
+      const next=await this.previewYear(plan.year);
+      this.guard(plan.key);
+      if (next.path!==plan.path || next.text!==plan.text || next.sources.length!==plan.sources.length ||
+          next.sources.some((s,i)=>s.file!==plan.sources[i].file || s.text!==plan.sources[i].text || s.path!==plan.sources[i].path)) fail();
+      const v=this.host.vault, {folder,path,text,sources}=next;
+      const batch=folder+"/"+Date.now();
+      const moved:typeof sources=[];
+      const check=()=>{if(this.closed || plan.key!==this.key()) fail();};
+      const verify=async(f:TFile,p:string,expected:string)=>{
+        if(await v.read(f)!==expected || f.path!==p || v.getAbstractFileByPath(p)!==f) fail();
+      };
+      const assertFree=async(p:string)=>{if(v.getAbstractFileByPath(p)||await v.adapter.exists(p)) fail();check();};
+      this.busy=true;
+      try {
+        await assertFree(path);
+        await assertFree(batch);
+        await this.ensureDirectoryExists(batch);
+        const snapshot=JSON.stringify(sources.map(({path,text})=>({path,text})));
+        const copyPath=batch+"/snapshot.json";
+        await assertFree(copyPath);
+        const copy=await v.create(copyPath,snapshot);
+        await verify(copy,copyPath,snapshot);
+        const stage=batch+"/merged.md.bak";
+        await assertFree(stage);
+        const merged=await v.create(stage,text);
+        await verify(merged,stage,text);
+        for(const s of sources){
+          const dest=batch+"/"+s.file.name;
+          await assertFree(dest);
+          await verify(s.file,s.path,s.text);check();
+          moved.push(s);
+          await v.rename(s.file,dest);
+          await verify(s.file,dest,s.text);
+        }
+        for(const s of moved) await verify(s.file,batch+"/"+s.path.split("/").pop(),s.text);
+        await verify(merged,stage,text);
+        await assertFree(path);
+        for(let i=0;i<12;i++)if(v.getAbstractFileByPath(target(this.cfg,new Date(plan.year,i,1),v.configDir)))fail();
+        if ((await this.validatedAnnual(plan.year,this.annualCandidates(plan.year))).length) fail();
+        check();
+        await v.rename(merged,path);
+        await verify(merged,path,text);
+        this.last=undefined;
+        return batch;
+      } catch(e) {
+        let partial=!!v.getAbstractFileByPath(path);
+        if (!partial) for(const s of moved.reverse()) {
+          try {
+            if(s.file.path===s.path) continue;
+            if(s.file.path!==batch+"/"+s.path.split("/").pop() || v.getAbstractFileByPath(s.path) || await v.adapter.exists(s.path)) fail();
+            await v.rename(s.file,s.path);
+            await verify(s.file,s.path,s.text);
+          } catch {partial=true;}
+        }
+        throw Error((partial?L("归档中断，请核对原目录与备份：","Interrupted. Check source and backup: ","歸檔中斷，請核對原目錄與備份："):L("归档停止，原文件仍在原目录。请检查：","Stopped. Originals remain in place. Check: ","歸檔停止，原檔仍在原目錄。請檢查："))+batch+" · "+String(e));
+      } finally {this.busy=false;this.clear();}
+    });
+  }
   destination(d: Date) {
     const c = this.cfg,
       path = target(c, d, this.host.vault.configDir);
+    const candidates=this.annualCandidates(d.getFullYear());
+    if (candidates.length && !this.host.vault.getAbstractFileByPath(path)) {
+      // Synchronous attachment context only. The write itself validates the full text.
+      return candidates.length===1 ? candidates[0].path : path;
+    }
     if (!c.configured || c.confirmedPattern !== pattern(c)) {
       const other = alternative(this.host.vault,c,d);
       if (other)
@@ -429,20 +577,46 @@ export class Journal extends NoteManager {
       return file instanceof TFile ? file : await this.host.vault.create(path, "");
     });
   }
-  async appendEntry(content: string, d = new Date()) {
+  async appendEntry(content: string, d = new Date(), choose?:(paths:string[])=>Promise<string|null>) {
     const key = this.key(),
       date = new Date(+d);
     return this.enqueueWrite(async () => {
       this.guard(key);
-      const path = this.destination(date),
-        v = this.host.vault;
-      const file = v.getAbstractFileByPath(path);
-      if (file instanceof TFile)
-        return this.change(file, path, key, (t) => append(t, path, this.cfg, date, content));
+      const v=this.host.vault, year=date.getFullYear(), monthly=target(this.cfg,date,v.configDir);
+      const candidates=this.annualCandidates(year);
+      const monthlyFile=v.getAbstractFileByPath(monthly);
+      if (candidates.length) {
+        const paths=candidates.map(f=>f.path);
+        const valid=await this.validatedAnnual(year,candidates);
+        this.guard(key);
+        if (!valid.length && !monthlyFile) throw Error(L("年度文件的日期或格式不匹配，未写入。","Annual file dates or format do not match. Nothing saved.","年度檔案的日期或格式不符，未寫入。"));
+        if (valid.length) {
+          const options=valid.map(f=>f.path);
+          if(monthlyFile instanceof TFile) options.push(monthly);
+          if(monthlyFile && !(monthlyFile instanceof TFile)) fail();
+          const path=options.length===1?options[0]:await choose?.(options);
+          if (!path || !options.includes(path)) throw Error(L("未选择文件，草稿已保留。","No file selected. Draft kept.","未選擇檔案，草稿已保留。"));
+          this.guard(key);
+          const chosen=valid.find(f=>f.path===path);
+          const file=chosen?.file || monthlyFile;
+          if (!(file instanceof TFile)) fail();
+          return this.change(file,path,key,t=>{
+            const current=this.annualCandidates(year);
+            if (current.length!==paths.length || current.some((f,i)=>f!==candidates[i] || f.path!==paths[i]) ||
+                v.getAbstractFileByPath(monthly)!==monthlyFile || (chosen && chosen.text!==t)) fail();
+            return append(t,path,this.cfg,date,content);
+          });
+        }
+      }
+      const path=this.destination(date);
+      if (path!==monthly) fail();
+      const file=v.getAbstractFileByPath(path);
+      if (file instanceof TFile) return this.change(file,path,key,t=>append(t,path,this.cfg,date,content));
       if (file) fail();
       const after = append("", path, this.cfg, date, content);
       await this.ensureDirectoryExists(path.split("/").slice(0, -1).join("/"));
       this.guard(key);
+      if (this.annualCandidates(year).length || this.destination(date)!==path) fail();
       const created = await v.create(path, after);
       this.clear(path);
       this.last = { file: created, path, key, before: "", after };

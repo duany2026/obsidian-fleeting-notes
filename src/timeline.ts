@@ -10,7 +10,7 @@ import {
   TFile,
 } from "obsidian";
 import { DraftSlot } from "./quick";
-import { Journal, L, day, target } from "./journal";
+import { Journal, L, day } from "./journal";
 import { RecentEntry as Entry, FleetingNotesSettings } from "./types";
 import { errorText } from "./i18n";
 function button(parent: HTMLElement, name: string, action: () => unknown, icon?: string) {
@@ -51,7 +51,7 @@ export class Timeline {
   }
   validateSource(date:Date){
     if(this.source && (this.input.value.includes("[[") || this.input.value.includes("]("))){
-      const next=target(this.cfg,date,this.view.app.vault.configDir);
+      const next=this.journal.destination(date);
       if(next.split("/").slice(0,-1).join("/")!==this.source.split("/").slice(0,-1).join("/"))
         throw Error(L("归档目录变化，请移除原链接再重新插入","Archive folder changed. Remove and reinsert links.","歸檔目錄變更，請移除原連結再重新插入"));
     }
@@ -200,7 +200,7 @@ export class Timeline {
           try {for(const file of files){
           const draft = input.value;
           const check = () => {
-            if (!input.isConnected || draft !== input.value || this.journal.busy || this.journal.closed || source !== target(this.cfg, this.capture(), app.vault.configDir))
+            if (!input.isConnected || draft !== input.value || this.journal.busy || this.journal.closed || source !== this.journal.destination(this.capture()))
               throw Error(L("页面或记录已变化，请重试", "Draft changed. Try again.", "頁面或記錄已變更，請重試"));
           };
           let saved: TFile | undefined;
@@ -348,7 +348,7 @@ export class Timeline {
     this.label = root.createDiv({ cls: "fn-result" });
     this.status = foot.parentElement.createDiv({ cls: "fn-result", attr: { role: "status" } });
     const showDestination=()=>{
-      try { this.status.setText(target(this.cfg,this.capture(),app.vault.configDir)); }
+      try { this.journal.destination(this.capture()); this.status.setText(""); }
       catch(e){this.status.setText(errorText(e));}
     };
     this.back.addEventListener("input",showDestination);
@@ -385,7 +385,7 @@ export class Timeline {
     this.back.value = "";
     this.back.parentElement.hidden=true;
     this.backToggle.setAttribute("aria-expanded","false");
-    this.status.setText(L("已写入 ", "Saved to ", "已寫入 ") + target(this.cfg, d));
+    this.status.setText("");
     this.reset();
   }
   filter(entries: Entry[], base: Entry[]) {
